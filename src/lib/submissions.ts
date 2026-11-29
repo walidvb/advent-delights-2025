@@ -130,19 +130,26 @@ export function safeLink(raw: string): string | null {
   }
 }
 
-/** What a Contributor is told about a Spotify link, and what to give instead. */
-export const SPOTIFY_REFUSED = "Spotify links aren't accepted";
-export const SPOTIFY_INSTEAD = 'a Bandcamp, SoundCloud or YouTube link instead';
-
 /**
- * Spotify, including its short links. Refused as a Track's link: the platform
- * plays nothing from it.
+ * Services a Track's link may not point at, by name and by domain (short links
+ * included). The player can't play them: ReactPlayer 2 has no Spotify or Tidal
+ * player, and both keep their audio behind a sign-in.
  */
-export function isSpotify(link: string): boolean {
+const REFUSED_SERVICES: Record<string, string[]> = {
+  Spotify: ['spotify.com', 'spotify.link', 'spoti.fi'],
+  Tidal: ['tidal.com', 'tidal.link'],
+};
+
+/** What to give instead of a refused link. */
+export const PLAYABLE_INSTEAD = 'a Bandcamp, SoundCloud or YouTube link instead';
+
+/** The name of the refused service a link points at, or null when it is fine. */
+export function refusedService(link: string): string | null {
   const host = new URL(link).hostname.toLowerCase();
-  return ['spotify.com', 'spotify.link', 'spoti.fi'].some(
-    (domain) => host === domain || host.endsWith(`.${domain}`),
+  const match = Object.entries(REFUSED_SERVICES).find(([, domains]) =>
+    domains.some((domain) => host === domain || host.endsWith(`.${domain}`)),
   );
+  return match?.[0] ?? null;
 }
 
 /**
@@ -172,7 +179,8 @@ export function draftProblem(draft: SubmissionDraft, variants: Variant[]): strin
     const url = safeLink(track.url);
     if (url === null) return `The ${which} track's link doesn't look like a web address.`;
     track.url = url;
-    if (isSpotify(url)) return `${SPOTIFY_REFUSED} — give the ${which} track as ${SPOTIFY_INSTEAD}.`;
+    const refused = refusedService(url);
+    if (refused) return `${refused} links aren't accepted — give the ${which} track as ${PLAYABLE_INSTEAD}.`;
     const buyLink = safeLink(track.buyLink);
     if (buyLink === null) return `The ${which} track's buy link doesn't look like a web address.`;
     track.buyLink = buyLink;

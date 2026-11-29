@@ -14,11 +14,10 @@ import {
   editPath,
   getSubmission,
   getSubmitView,
-  isSpotify,
+  PLAYABLE_INSTEAD,
   readDraft,
+  refusedService,
   safeLink,
-  SPOTIFY_INSTEAD,
-  SPOTIFY_REFUSED,
   updateSubmission,
   type SubmissionDraft,
 } from '@/lib/submissions';
@@ -172,7 +171,8 @@ export async function saveSubmissionAction(
 export async function lookupTrackAction(url: string): Promise<TrackLookup | null> {
   // Said as soon as the link is pasted, not only once the form is sent.
   const link = safeLink(url.trim());
-  if (link && isSpotify(link)) return { problem: `${SPOTIFY_REFUSED} — use ${SPOTIFY_INSTEAD}.` };
+  const refused = link ? refusedService(link) : null;
+  if (refused) return { problem: `${refused} links aren't accepted — use ${PLAYABLE_INSTEAD}.` };
   return lookupTrack(url);
 }
 
