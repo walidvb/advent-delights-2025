@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 import { Day, Track } from './types';
 import { useAdventDay } from './AdventDayContext';
+import { dayDateLabel } from './reveal';
 
 interface DetailsCardProps {
   day: Day | null;
@@ -137,6 +138,7 @@ function CardContent({
   creditedTo: string;
   dayIndex: number;
 }) {
+  const { year } = useAdventDay();
   const { coverImage, description, artistName, trackName } = track ?? {};
 
   return (
@@ -150,7 +152,7 @@ function CardContent({
       </div>
 
       <div className="py-2 flex w-full items-center justify-start gap-1 text-[16px] font-bold tracking-[-0.64px] text-black">
-        <p>December {dayIndex + 1}</p>
+        <p>{dayDateLabel(year, dayIndex + 1)}</p>
       </div>
 
       <div className="py-2 flex items-start gap-3">

@@ -15,6 +15,7 @@ import { CalendarIdentity, Mood, TrackVariant } from './types';
 
 interface AdventDayContextValue {
   slug: string;
+  year: number;
   currentDayIndex: number;
   variants: TrackVariant[];
   variant: TrackVariant;
@@ -40,7 +41,7 @@ export function AdventDayProvider({
   children,
 }: AdventDayProviderProps) {
   // The clock is read here, once, and never inside the reveal rules. Days are
-  // numbered 1-25 there and 0-based here, hence the -1: -1 means nothing has
+  // numbered from 1 there and 0-based here, hence the -1: -1 means nothing has
   // revealed yet.
   const [currentDayIndex] = useState<number>(
     () => revealedDayCount(calendar.year, new Date()) - 1
@@ -86,6 +87,7 @@ export function AdventDayProvider({
   const value = useMemo(
     () => ({
       slug: calendar.slug,
+      year: calendar.year,
       currentDayIndex,
       variants,
       variant,
@@ -98,6 +100,7 @@ export function AdventDayProvider({
     }),
     [
       calendar.slug,
+      calendar.year,
       currentDayIndex,
       variants,
       variant,

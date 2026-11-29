@@ -6,6 +6,7 @@ import { signOutAction } from '@/app/sign-in/actions';
 import { setPasswordAction } from './actions';
 import { CompactDays, CompactedNotice } from './CompactDays';
 import { Occupancy } from '@/app/submit/Occupancy';
+import { daysInCalendar } from '@/app/advent/reveal';
 
 const pill = 'rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-50 hover:opacity-90';
 
@@ -99,12 +100,12 @@ export default async function DashboardPage({
                         {calendar.name} <span className="text-sm text-zinc-500">{calendar.year}</span>
                       </span>
                       <span className="text-sm text-zinc-500">
-                        {calendar.claimedCount} of 25 claimed ·{' '}
+                        {calendar.claimedCount} of {daysInCalendar(calendar.year)} claimed ·{' '}
                         {calendar.is_public ? 'Public' : 'Private'}
                       </span>
                     </div>
                     <div className="w-full max-w-[220px] shrink-0">
-                      <Occupancy total={25} opened={0} claimed={calendar.claimedCount} />
+                      <Occupancy total={daysInCalendar(calendar.year)} opened={0} claimed={calendar.claimedCount} />
                     </div>
                   </div>
                   {!calendar.self_filled && calendar.participants.length > 0 && (

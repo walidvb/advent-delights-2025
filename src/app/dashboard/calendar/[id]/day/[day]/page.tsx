@@ -4,7 +4,7 @@ import { getCurator } from '@/lib/auth';
 import { getOwnedCalendar } from '@/lib/calendars';
 import { getClaim, getClaims, revealDay } from '@/lib/curation';
 import { getDayToFill } from '@/lib/submissions';
-import { DAYS_IN_CALENDAR } from '@/app/advent/reveal';
+import { daysInCalendar } from '@/app/advent/reveal';
 import { deleteSubmissionAction } from '@/app/dashboard/actions';
 import { FillForm } from './FillForm';
 
@@ -33,10 +33,10 @@ export default async function CuratorDayPage({
 
   const [{ id, day: rawDay }, { spoil }] = await Promise.all([params, searchParams]);
   const day = Number(rawDay);
-  if (!Number.isInteger(day) || day < 1 || day > DAYS_IN_CALENDAR) notFound();
+  if (!Number.isInteger(day) || day < 1) notFound();
 
   const calendar = await getOwnedCalendar(id, curator.id);
-  if (!calendar) notFound();
+  if (!calendar || day > daysInCalendar(calendar.year)) notFound();
   if (calendar.self_filled) {
     return <SelfFilledDay calendarId={id} curatorId={curator.id} submitSlug={calendar.submit_slug} day={day} />;
   }
@@ -147,10 +147,11 @@ async function SelfFilledDay({
     getClaims(calendarId, curatorId),
   ]);
   if (!target || !claims) notFound();
+  const lastDay = claims.days.length;
 
   // Simply the following Day, filled or not: its page shows whatever is
   // already there, so walking the Days in order also works for editing.
-  const nextDay = day < DAYS_IN_CALENDAR ? day + 1 : null;
+  const nextDay = day < lastDay ? day + 1 : null;
   const editable = !target.archived && (target.claimed || claims.days[day - 1].claimable);
   const base = `/dashboard/calendar/${calendarId}`;
 
@@ -161,7 +162,7 @@ async function SelfFilledDay({
           <Link href={base}>← Back to the Calendar</Link>
           <span className="flex gap-4">
             {day > 1 && <Link href={`${base}/day/${day - 1}`}>‹ Day {day - 1}</Link>}
-            {day < DAYS_IN_CALENDAR && <Link href={`${base}/day/${day + 1}`}>Day {day + 1} ›</Link>}
+            {day < lastDay && <Link href={`${base}/day/${day + 1}`}>Day {day + 1} ›</Link>}
           </span>
         </div>
 

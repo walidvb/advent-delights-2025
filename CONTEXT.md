@@ -8,8 +8,8 @@ detail, no decisions, no schema. If you need the *why* behind a choice, look in
 
 ### Calendar
 
-One community's advent calendar, for one year. It has a name, twenty-five Days,
-and a Curator. A Calendar belongs to exactly one year; running the same thing
+One community's advent calendar, for one year. It has a name, twenty-six Days
+(twenty-five before 2026), and a Curator. A Calendar belongs to exactly one year; running the same thing
 again next December means creating a new Calendar, not reopening this one.
 
 ### Curator
@@ -43,14 +43,16 @@ the Curator's own ways past it.
 
 ### Day
 
-A position from 1 to 25 within a Calendar. A Day is a slot, not a date: Day 7 is
-the seventh door, and it reveals on the 7th of December.
+A position from 1 to 26 within a Calendar. A Day is a slot, not a date: Day 7 is
+the seventh door. From 2026, Day 1 reveals on the 29th of November and Day 26 on
+the 24th of December; before that, Day N revealed on the Nth of December.
 
 Keep the two senses apart. "Day" always means the position. When the calendar
 date is meant, say so explicitly.
 
 A Day is either claimed (it has a Submission) or empty. An empty Day stays empty
-once it has revealed.
+once it has revealed. Until it reveals, a Curator may move a Submission to
+another Day; whoever already held that Day shifts to the closest one free.
 
 ### Submission
 
@@ -112,12 +114,12 @@ still works for anyone holding it.
 
 ### Reveal
 
-A Day becoming visible. Days reveal one at a time through December, in order.
+A Day becoming visible. Days reveal one at a time, one per date, in order.
 
 Reveal is an honour system, judged against the viewer's own device. It is a
 social convention the platform presents, not a rule it enforces.
 
 ### Archive
 
-What a Calendar becomes after the 25th: permanently readable, every Day open, no
+What a Calendar becomes after its last Day's date: permanently readable, every Day open, no
 further Submissions. Archived Calendars are never deleted, except by an Admin.

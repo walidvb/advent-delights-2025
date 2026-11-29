@@ -2,8 +2,8 @@ import { compactDaysAction } from './actions';
 
 /**
  * The button that pulls claimed Days up into the free ones before them, so the
- * free Days end up at the end of December. Rendered only when there is
- * something to move. Days 24 and 25 stay put.
+ * free Days end up at the end of the Calendar. Rendered only when there is
+ * something to move. The last two Days stay put.
  */
 export function CompactDays({
   calendarId,
@@ -26,8 +26,8 @@ export function CompactDays({
         Move free days to the end
       </button>
       <span className="text-xs text-zinc-500">
-        Shifts {movableCount} claimed {movableCount === 1 ? 'day' : 'days'} earlier. Days 24 and 25
-        stay put.
+        Shifts {movableCount} claimed {movableCount === 1 ? 'day' : 'days'} earlier. The last two
+        days stay put.
       </span>
     </form>
   );

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { isArchived } from '@/app/advent/reveal';
+import { daysInCalendar, isArchived } from '@/app/advent/reveal';
 import { listAllCalendars, requireAdmin } from '@/lib/admin';
 import { calendarPath } from '@/lib/calendars';
 import {
@@ -49,7 +49,7 @@ export default async function AdminPage() {
                       {calendar.name} <span className="text-sm text-zinc-500">{calendar.year}</span>
                     </Link>
                     <span className="truncate text-sm text-zinc-500">
-                      {calendar.curatorEmail} · {calendar.claims.length} of 25 claimed
+                      {calendar.curatorEmail} · {calendar.claims.length} of {daysInCalendar(calendar.year)} claimed
                       {archived && ' · Archived'}
                     </span>
                     <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">

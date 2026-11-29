@@ -160,7 +160,7 @@ function DealCard({
           <p className="max-w-sm text-sm text-muted-foreground">
             {everythingOpened
               ? 'There is nothing left to claim, so there is nothing left to deal.'
-              : 'All 25 are out. Nothing left to deal — but the calendar still opens on schedule.'}
+              : `All ${view.totalDays} are out. Nothing left to deal — but the calendar still opens on schedule.`}
           </p>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { detectProvider, normalizeUrl, type MediaRef } from '@cucu/media/core';
-import { DAYS_IN_CALENDAR } from '@/app/advent/reveal';
+import { daysInCalendar } from '@/app/advent/reveal';
 import { coverPath } from './covers';
 import type { Contributor, Day, TrackVariant } from '@/app/advent/types';
 
@@ -121,7 +121,7 @@ async function readCalendar(slug: string): Promise<CalendarPayload | null> {
 
   // Every Day is present, claimed or not: an empty Day holds no Track at all,
   // and the interface renders it as empty rather than leaving a hole.
-  const days: Day[] = Array.from({ length: DAYS_IN_CALENDAR }, (_, i) => ({
+  const days: Day[] = Array.from({ length: daysInCalendar(results[0].year) }, (_, i) => ({
     dayIndex: i,
     creditedTo: '',
     contributorLink: '',

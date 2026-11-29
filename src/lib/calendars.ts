@@ -1,5 +1,5 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import { claimableDays, compactionMoves } from '@/app/advent/reveal';
+import { claimableDays, compactionMoves, frozenDays } from '@/app/advent/reveal';
 import { purgeCalendarPayload } from './calendar-payload';
 
 /**
@@ -244,8 +244,11 @@ export async function listCalendars(curatorId: string): Promise<CalendarWithCoun
   return results.map((calendar) => ({
     ...calendar,
     participants: [...(participants.get(calendar.id) ?? [])],
-    movableCount: compactionMoves(days.get(calendar.id) ?? [], claimableDays(calendar.year, now))
-      .length,
+    movableCount: compactionMoves(
+      days.get(calendar.id) ?? [],
+      claimableDays(calendar.year, now),
+      frozenDays(calendar.year),
+    ).length,
   }));
 }
 

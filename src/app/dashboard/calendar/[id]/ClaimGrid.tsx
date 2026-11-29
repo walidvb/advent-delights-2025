@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useOptimistic, useState, useTransition } from 'react';
 import type { CuratedDay } from '@/lib/curation';
-import { decemberOffset } from '@/app/advent/CalendarGrid';
+import { dayDateLabel, gridOffset, moveWithShift } from '@/app/advent/reveal';
+import { moveSubmissionAction } from '@/app/dashboard/actions';
 
 /**
- * The Curator's 25-Day grid. Claim state and credited names only — nothing
+ * The Curator's grid of Days. Claim state and credited names only — nothing
  * about what was submitted, by construction of the data this receives.
  *
  * **Names are hidden by default**, behind a switch the Curator flips
@@ -18,6 +20,10 @@ import { decemberOffset } from '@/app/advent/CalendarGrid';
  * **A self-filled Calendar's grid is the way in to filling it**: every Day that
  * can still take a Submission links to its form, empty or not, and there are no
  * names to hide — they are all the Curator's own.
+ *
+ * **A claimed Day can be dragged onto another** that has not revealed yet.
+ * Whoever already held the target is shifted to the closest Day still
+ * available; the grid shows the result at once and the server confirms it.
  */
 export function ClaimGrid({
   calendarId,
@@ -31,7 +37,27 @@ export function ClaimGrid({
   selfFilled: boolean;
 }) {
   const [showNames, setShowNames] = useState(false);
-  const offset = decemberOffset(year);
+  const offset = gridOffset(year);
+  const router = useRouter();
+  const [, startTransition] = useTransition();
+  const [shownDays, moveOptimistically] = useOptimistic(days, applyMove);
+  const [dragged, setDragged] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  function drop(to: number) {
+    const from = dragged;
+    setDragged(null);
+    setOver(null);
+    if (from === null || from === to) return;
+    setProblem(null);
+    startTransition(async () => {
+      moveOptimistically({ from, to });
+      const result = await moveSubmissionAction(calendarId, from, to);
+      if (result !== 'moved') setProblem(MOVE_PROBLEMS[result]);
+      router.refresh();
+    });
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -58,9 +84,15 @@ export function ClaimGrid({
         </div>
       )}
 
+      {problem && (
+        <p role="status" className="rounded-md border border-border bg-white/90 px-3 py-2 text-sm">
+          {problem}
+        </p>
+      )}
+
       <div className="grid grid-cols-7 gap-1 sm:gap-2">
         {offset > 0 && <div aria-hidden style={{ gridColumn: `span ${offset}` }} />}
-        {days.map((day) => {
+        {shownDays.map((day) => {
           const claimed = Boolean(day.claimedBy);
           const label = selfFilled
             ? claimed
@@ -76,6 +108,8 @@ export function ClaimGrid({
                 ? 'free'
                 : 'unclaimed';
           const linked = claimed || (selfFilled && day.claimable);
+          const draggable = claimed && day.claimable;
+          const dropTarget = dragged !== null && day.claimable && dragged !== day.day;
           const tone = claimed
             ? 'border border-white/70 bg-white/90 shadow-[0_1px_2px_rgba(0,0,0,.04)]'
             : day.claimable
@@ -84,7 +118,10 @@ export function ClaimGrid({
 
           const cell = (
             <div
-              className={`relative flex aspect-square flex-col items-center justify-center rounded-lg px-0 pt-2.5 text-center sm:p-1 ${tone}`}
+              title={dayDateLabel(year, day.day)}
+              className={`relative flex aspect-square flex-col items-center justify-center rounded-lg px-0 pt-2.5 text-center sm:p-1 ${tone} ${
+                over === day.day ? 'ring-2 ring-zinc-900' : ''
+              } ${dragged === day.day ? 'opacity-40' : ''}`}
             >
               <span className="absolute left-1.5 top-1 font-mono text-[10px] text-zinc-400">
                 {day.day}
@@ -96,9 +133,38 @@ export function ClaimGrid({
           );
 
           return (
-            <div key={day.day}>
+            <div
+              key={day.day}
+              onDragOver={(event) => {
+                if (!dropTarget) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                if (over !== day.day) setOver(day.day);
+              }}
+              onDragLeave={() => over === day.day && setOver(null)}
+              onDrop={(event) => {
+                event.preventDefault();
+                if (dropTarget) drop(day.day);
+              }}
+            >
               {linked ? (
-                <Link className="block transition-transform hover:-translate-y-0.5" href={`/dashboard/calendar/${calendarId}/day/${day.day}`}>{cell}</Link>
+                <Link
+                  className={`block transition-transform hover:-translate-y-0.5 ${draggable ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                  href={`/dashboard/calendar/${calendarId}/day/${day.day}`}
+                  draggable={draggable}
+                  onDragStart={(event) => {
+                    if (!draggable) return event.preventDefault();
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', String(day.day));
+                    setDragged(day.day);
+                  }}
+                  onDragEnd={() => {
+                    setDragged(null);
+                    setOver(null);
+                  }}
+                >
+                  {cell}
+                </Link>
               ) : (
                 cell
               )}
@@ -116,7 +182,30 @@ export function ClaimGrid({
           <span className="size-2.5 rounded-sm border border-dashed border-zinc-900/30" />{' '}
           {selfFilled ? 'empty — click to fill' : 'free'}
         </span>
+        <span>Drag a {selfFilled ? 'filled' : 'claimed'} day onto another to move it.</span>
       </div>
     </div>
   );
+}
+
+const MOVE_PROBLEMS: Record<Exclude<Awaited<ReturnType<typeof moveSubmissionAction>>, 'moved'>, string> = {
+  'not-found': 'This Calendar is not one you curate.',
+  'not-allowed': 'That day has already opened, so it stays as it is.',
+  conflict: 'Someone claimed a day while that was moving, so nothing moved. Try again.',
+};
+
+/** The grid as it will be once the server has made the same move. */
+function applyMove(days: CuratedDay[], { from, to }: { from: number; to: number }): CuratedDay[] {
+  const moves = moveWithShift(
+    days.filter((day) => day.claimedBy).map((day) => day.day),
+    days.filter((day) => day.claimable).map((day) => day.day),
+    from,
+    to,
+  );
+  if (!moves?.length) return days;
+  const names = new Map(days.map((day) => [day.day, day.claimedBy]));
+  const next = new Map(names);
+  for (const move of moves) next.set(move.from, null);
+  for (const move of moves) next.set(move.to, names.get(move.from) ?? null);
+  return days.map((day) => ({ ...day, claimedBy: next.get(day.day) ?? null }));
 }

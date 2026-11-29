@@ -1,5 +1,11 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import { claimableDays, compactionMoves, DAYS_IN_CALENDAR } from '@/app/advent/reveal';
+import {
+  claimableDays,
+  compactionMoves,
+  daysInCalendar,
+  frozenDays,
+  moveWithShift,
+} from '@/app/advent/reveal';
 import { purgeCalendarPayload } from './calendar-payload';
 import { coverPath } from './covers';
 import { getOwnedCalendar } from './calendars';
@@ -89,8 +95,9 @@ export async function getClaims(
     claimedCount: claimedBy.size,
     // Newest first already; a Set keeps each name at its latest Submission.
     participants: [...new Set(results.map((row) => row.credited_to))],
-    movableCount: compactionMoves([...claimedBy.keys()], [...claimable]).length,
-    days: Array.from({ length: DAYS_IN_CALENDAR }, (_, i) => ({
+    movableCount: compactionMoves([...claimedBy.keys()], [...claimable], frozenDays(calendar.year))
+      .length,
+    days: Array.from({ length: daysInCalendar(calendar.year) }, (_, i) => ({
       day: i + 1,
       claimedBy: claimedBy.get(i + 1) ?? null,
       claimable: claimable.has(i + 1),
@@ -208,8 +215,8 @@ export async function deleteSubmission(
 /**
  * Pulls claimed Days up into the free ones before them, so every free Day ends
  * up at the end of the Calendar — where the Curator has the most time left to
- * find somebody for it. See `compactionMoves` for which Day goes where; Days 24
- * and 25 never move, and neither does a Day that has revealed.
+ * find somebody for it. See `compactionMoves` for which Day goes where; the
+ * last two Days never move, and neither does a Day that has revealed.
  *
  * Nobody is told. A Contributor is never shown their Day, so a Submission
  * changing Day before it reveals changes nothing they could have seen.
@@ -230,6 +237,7 @@ export async function compactDays(calendarId: string, curatorId: string): Promis
   const moves = compactionMoves(
     results.map((row) => row.day),
     claimableDays(calendar.year, new Date()),
+    frozenDays(calendar.year),
   );
   if (moves.length === 0) return 0;
 
@@ -245,4 +253,61 @@ export async function compactDays(calendarId: string, curatorId: string): Promis
 
   await purgeCalendarPayload(calendar.slug);
   return moves.length;
+}
+
+export type MoveResult = 'moved' | 'not-found' | 'not-allowed' | 'conflict';
+
+/**
+ * Moves the Submission on Day `from` to Day `to`. Whoever already held `to` is
+ * shifted to the closest Day still available — see `moveWithShift`. Both Days
+ * must not have revealed yet.
+ *
+ * Nobody is told, for the same reason as `compactDays`: a Contributor never
+ * sees their Day, so a move before it reveals changes nothing they could see.
+ *
+ * The displaced Submission is parked on a negative Day for the length of the
+ * transaction, so the unique index on (calendar_id, day) holds at every step
+ * even when the two simply swap. A Contributor claiming the shift target
+ * mid-move fails the whole batch, leaving everything where it was.
+ */
+export async function moveSubmission(
+  calendarId: string,
+  curatorId: string,
+  from: number,
+  to: number,
+): Promise<MoveResult> {
+  const calendar = await getOwnedCalendar(calendarId, curatorId);
+  if (!calendar) return 'not-found';
+
+  const database = await db();
+  const { results } = await database
+    .prepare('select day from submissions where calendar_id = ?1')
+    .bind(calendarId)
+    .all<{ day: number }>();
+  const moves = moveWithShift(
+    results.map((row) => row.day),
+    claimableDays(calendar.year, new Date()),
+    from,
+    to,
+  );
+  if (!moves) return 'not-allowed';
+  if (moves.length === 0) return 'moved';
+
+  const setDay = (current: number, next: number) =>
+    database
+      .prepare('update submissions set day = ?3 where calendar_id = ?1 and day = ?2')
+      .bind(calendarId, current, next);
+  const shifted = moves[1];
+  try {
+    await database.batch(
+      shifted
+        ? [setDay(to, -to), setDay(from, to), setDay(-to, shifted.to)]
+        : [setDay(from, to)],
+    );
+  } catch {
+    return 'conflict';
+  }
+
+  await purgeCalendarPayload(calendar.slug);
+  return 'moved';
 }

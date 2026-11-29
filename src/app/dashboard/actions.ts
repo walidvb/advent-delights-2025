@@ -3,8 +3,8 @@
 import { redirect } from 'next/navigation';
 import { getCurator, setPassword } from '@/lib/auth';
 import { createCalendar, updateCalendar, type ChosenSlug } from '@/lib/calendars';
-import { compactDays, deleteSubmission } from '@/lib/curation';
-import { DAYS_IN_CALENDAR } from '@/app/advent/reveal';
+import { compactDays, deleteSubmission, moveSubmission, type MoveResult } from '@/lib/curation';
+import { daysInCalendar } from '@/app/advent/reveal';
 import { resolveTracks } from '@/lib/media';
 import { draftProblem, fillDay, getDayToFill, readDraft, type SubmissionDraft } from '@/lib/submissions';
 
@@ -81,6 +81,22 @@ export async function compactDaysAction(formData: FormData) {
   redirect(`${back}?compacted=${moved ?? 0}`);
 }
 
+/**
+ * Moves one Day's Submission onto another, shifting whoever was there to the
+ * closest Day still available. Called from the grid's drag and drop, which
+ * refreshes the page itself. Ownership is checked inside `moveSubmission`.
+ */
+export async function moveSubmissionAction(
+  calendarId: string,
+  from: number,
+  to: number,
+): Promise<MoveResult> {
+  const curator = await getCurator();
+  if (!curator) redirect('/sign-in');
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return 'not-allowed';
+  return moveSubmission(calendarId, curator.id, from, to);
+}
+
 export async function setPasswordAction(formData: FormData) {
   const curator = await getCurator();
   if (!curator) redirect('/sign-in');
@@ -133,7 +149,7 @@ export async function fillDayAction(previous: FillState, formData: FormData): Pr
 
   const next = Number(formData.get('next'));
   redirect(
-    Number.isInteger(next) && next >= 1 && next <= DAYS_IN_CALENDAR
+    Number.isInteger(next) && next >= 1 && next <= daysInCalendar(target.year)
       ? `/dashboard/calendar/${id}/day/${next}`
       : `/dashboard/calendar/${id}`,
   );

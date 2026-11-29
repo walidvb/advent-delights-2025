@@ -1,7 +1,7 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import {
   claimableDays,
-  DAYS_IN_CALENDAR,
+  daysInCalendar,
   fillsEarliest,
   isArchived,
   revealedDayCount,
@@ -209,7 +209,7 @@ export async function getSubmitView(submitSlug: string): Promise<SubmitView | nu
     calendarSlug: calendar.slug,
     submitSlug,
     variants: await readVariants(calendar.id),
-    totalDays: DAYS_IN_CALENDAR,
+    totalDays: daysInCalendar(calendar.year),
     claimedCount: claimedDays.size,
     claimableCount: claimable.filter((day) => !claimedDays.has(day)).length,
     revealedCount: revealedDayCount(calendar.year, new Date()),
@@ -519,7 +519,13 @@ export async function getDayToFill(
   calendarId: string,
   curatorId: string,
   day: number,
-): Promise<{ variants: Variant[]; draft: SubmissionDraft; claimed: boolean; archived: boolean } | null> {
+): Promise<{
+  variants: Variant[];
+  draft: SubmissionDraft;
+  claimed: boolean;
+  archived: boolean;
+  year: number;
+} | null> {
   const calendar = await getOwnedCalendar(calendarId, curatorId);
   if (!calendar?.self_filled) return null;
 
@@ -531,7 +537,13 @@ export async function getDayToFill(
   if (existing) {
     const submission = await getSubmission(existing.edit_token);
     if (submission) {
-      return { variants: submission.variants, draft: submission.draft, claimed: true, archived: submission.archived };
+      return {
+        variants: submission.variants,
+        draft: submission.draft,
+        claimed: true,
+        archived: submission.archived,
+        year: calendar.year,
+      };
     }
   }
 
@@ -540,6 +552,7 @@ export async function getDayToFill(
     draft: { creditedTo: calendar.name, link: '', email: '', tracks: {} },
     claimed: false,
     archived: isArchived(calendar.year, new Date()),
+    year: calendar.year,
   };
 }
 
