@@ -152,6 +152,7 @@ export async function fillDayAction(previous: FillState, formData: FormData): Pr
     ...readDraft(formData, target.variants),
     creditedTo: target.draft.creditedTo,
     link: target.draft.link,
+    instagram: target.draft.instagram,
     email: target.draft.email,
   };
   const problem =

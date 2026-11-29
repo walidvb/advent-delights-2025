@@ -51,6 +51,8 @@ export interface Day {
   dayIndex: number;
   creditedTo: string;
   contributorLink: string;
+  /** Bare Instagram handle, or empty. */
+  contributorInstagram: string;
   tracks: Partial<Record<TrackVariant, Track>>;
 }
 
@@ -61,4 +63,6 @@ export interface Day {
 export interface Contributor {
   name: string;
   link: string;
+  /** Bare Instagram handle, or empty. */
+  instagram: string;
 }

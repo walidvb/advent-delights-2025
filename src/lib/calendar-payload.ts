@@ -75,6 +75,7 @@ type TrackRow = {
   day: number | null;
   credited_to: string | null;
   link: string | null;
+  instagram: string | null;
   created_at: number | null;
   variant: string | null;
   url: string | null;
@@ -98,7 +99,7 @@ async function readCalendar(slug: string): Promise<CalendarPayload | null> {
   const { env } = await getCloudflareContext({ async: true });
   const [trackResult, variantResult] = await env.DB.batch([
     env.DB.prepare(
-      `select c.slug, c.year, c.start_mode, c.is_public, c.self_filled, s.day, s.credited_to, s.link, s.created_at,
+      `select c.slug, c.year, c.start_mode, c.is_public, c.self_filled, s.day, s.credited_to, s.link, s.instagram, s.created_at,
               t.variant, t.url, t.title, t.artist, t.description, t.buy_link,
               t.cover_key, t.cover_url, t.provider_track_id, t.stream_url
          from calendars c
@@ -128,6 +129,7 @@ async function readCalendar(slug: string): Promise<CalendarPayload | null> {
     dayIndex: i,
     creditedTo: '',
     contributorLink: '',
+    contributorInstagram: '',
     tracks: {},
   }));
   // Each name once, stamped with the latest Submission made under it.
@@ -139,6 +141,7 @@ async function readCalendar(slug: string): Promise<CalendarPayload | null> {
     if (!selfFilled) {
       day.creditedTo = row.credited_to ?? '';
       day.contributorLink = row.link ?? '';
+      day.contributorInstagram = row.instagram ?? '';
     }
     if (row.variant) {
       day.tracks[row.variant as TrackVariant] = {
@@ -155,7 +158,7 @@ async function readCalendar(slug: string): Promise<CalendarPayload | null> {
     const known = latestByName.get(day.creditedTo);
     if (day.creditedTo && (!known || at > known.at)) {
       latestByName.set(day.creditedTo, {
-        contributor: { name: day.creditedTo, link: day.contributorLink },
+        contributor: { name: day.creditedTo, link: day.contributorLink, instagram: day.contributorInstagram },
         at,
       });
     }
@@ -196,7 +199,7 @@ function edgeCache(): Cache | null {
  * cached under the old shape is never read back as the new one.
  */
 const cacheKey = (slug: string) =>
-  new Request(`https://calendar-payload.invalid/v8/${encodeURIComponent(slug)}`);
+  new Request(`https://calendar-payload.invalid/v9/${encodeURIComponent(slug)}`);
 
 /**
  * The Calendar at `slug`, from the cache when it is there and from the database

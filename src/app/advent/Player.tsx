@@ -8,6 +8,7 @@ import { Day, TrackVariant } from './types';
 import { useAdventDay } from './AdventDayContext';
 import { refreshStreamAction } from './actions';
 import { cn } from '@/lib/utils';
+import { instagramUrl } from '@/lib/instagram';
 
 interface PlayerProps {
   day: Day | null;
@@ -261,6 +262,19 @@ export function Player({
               </a>
             ) : (
               day.creditedTo
+            )}
+            {day.contributorInstagram && (
+              <>
+                {' '}
+                <a
+                  href={instagramUrl(day.contributorInstagram)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-zinc-500 hover:text-teal-700 hover:underline"
+                >
+                  @{day.contributorInstagram}
+                </a>
+              </>
             )}
           </div>
         )}

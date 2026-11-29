@@ -11,6 +11,7 @@ import {
 import { purgeCalendarPayload } from './calendar-payload';
 import { getOwnedCalendar } from './calendars';
 import { LINK } from './draft';
+import { instagramHandle } from './instagram';
 
 export { readDraft } from './draft';
 
@@ -75,6 +76,8 @@ export type SubmitView = {
 export type SubmissionDraft = {
   creditedTo: string;
   link: string;
+  /** The bare handle once `draftProblem` has read it; whatever was typed before. */
+  instagram: string;
   email: string;
   tracks: Record<string, TrackDraft>;
 };
@@ -168,6 +171,12 @@ export function draftProblem(draft: SubmissionDraft, variants: Variant[]): strin
   const link = safeLink(draft.link);
   if (link === null) return "That link to yourself doesn't look like a web address.";
   draft.link = link;
+
+  const instagram = instagramHandle(draft.instagram);
+  if (instagram === null) {
+    return "That doesn't look like an Instagram handle. Give your username, or your profile's link.";
+  }
+  draft.instagram = instagram;
 
   for (const { variant, label } of variants) {
     const track = draft.tracks[variant];
@@ -368,10 +377,10 @@ export async function createSubmission(
       await database.batch([
         database
           .prepare(
-            `insert into submissions (id, calendar_id, day, credited_to, link, email, edit_token, created_at)
-             values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`,
+            `insert into submissions (id, calendar_id, day, credited_to, link, instagram, email, edit_token, created_at)
+             values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
           )
-          .bind(id, calendar.id, day, draft.creditedTo, draft.link, draft.email, editToken, Date.now()),
+          .bind(id, calendar.id, day, draft.creditedTo, draft.link, draft.instagram, draft.email, editToken, Date.now()),
         ...variants.map(({ variant }) =>
           trackUpsert(database, id, variant, draft.tracks[variant] ?? emptyTrack()),
         ),
@@ -421,7 +430,7 @@ export async function getSubmission(editToken: string): Promise<OwnSubmission | 
   const database = await db();
   const submission = await database
     .prepare(
-      `select s.id, s.calendar_id, s.day, s.credited_to, s.link, s.email,
+      `select s.id, s.calendar_id, s.day, s.credited_to, s.link, s.instagram, s.email,
               c.name as calendar_name, c.slug as calendar_slug, c.year as calendar_year,
               c.start_mode as calendar_start_mode
          from submissions s join calendars c on c.id = s.calendar_id
@@ -434,6 +443,7 @@ export async function getSubmission(editToken: string): Promise<OwnSubmission | 
       day: number;
       credited_to: string;
       link: string;
+      instagram: string;
       email: string;
       calendar_name: string;
       calendar_slug: string;
@@ -475,6 +485,7 @@ export async function getSubmission(editToken: string): Promise<OwnSubmission | 
     draft: {
       creditedTo: submission.credited_to,
       link: submission.link,
+      instagram: submission.instagram,
       email: submission.email,
       tracks: Object.fromEntries(
         variants.map(({ variant }) => {
@@ -539,8 +550,8 @@ export async function updateSubmission(
   const variants = Object.keys(draft.tracks);
   await database.batch([
     database
-      .prepare('update submissions set credited_to = ?2, link = ?3, email = ?4 where id = ?1')
-      .bind(submission.id, draft.creditedTo, draft.link, draft.email),
+      .prepare('update submissions set credited_to = ?2, link = ?3, instagram = ?4, email = ?5 where id = ?1')
+      .bind(submission.id, draft.creditedTo, draft.link, draft.instagram, draft.email),
     ...variants.map((variant) =>
       trackUpsert(database, submission.id, variant, draft.tracks[variant]),
     ),
@@ -598,7 +609,7 @@ export async function getDayToFill(
 
   return {
     variants: await readVariants(calendarId),
-    draft: { creditedTo: calendar.name, link: '', email: '', tracks: {} },
+    draft: { creditedTo: calendar.name, link: '', instagram: '', email: '', tracks: {} },
     claimed: false,
     archived: isArchived(calendar, new Date()),
     span: calendar,
@@ -649,8 +660,8 @@ export async function fillDay(
   await database.batch([
     database
       .prepare(
-        `insert into submissions (id, calendar_id, day, credited_to, link, email, edit_token, created_at)
-         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`,
+        `insert into submissions (id, calendar_id, day, credited_to, link, instagram, email, edit_token, created_at)
+         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
       )
       .bind(
         id,
@@ -658,6 +669,7 @@ export async function fillDay(
         day,
         draft.creditedTo,
         draft.link,
+        draft.instagram,
         draft.email,
         crypto.randomUUID().replaceAll('-', ''),
         Date.now(),

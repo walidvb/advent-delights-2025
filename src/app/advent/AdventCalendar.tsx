@@ -10,6 +10,7 @@ import { AboutSidebar } from './AboutSidebar';
 import { Day, Contributor } from './types';
 import { useAdventDay } from './AdventDayContext';
 import type { Span } from './reveal';
+import { instagramUrl } from '@/lib/instagram';
 
 interface AdventCalendarProps {
   span: Span;
@@ -236,9 +237,9 @@ function Participants({ contributors, mood }: { contributors: Contributor[]; moo
         {contributors.map((contributor, index) => (
           <span key={contributor.name}>
             {index > 0 && ' · '}
-            {contributor.link ? (
+            {contributor.link || contributor.instagram ? (
               <a
-                href={contributor.link}
+                href={contributor.link || instagramUrl(contributor.instagram)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:underline"

@@ -22,7 +22,7 @@ import type { SubmissionDraft, SubmitView } from '@/lib/submissions';
  * way an earlier design needed a server round-trip to restore.
  */
 
-const EMPTY: SubmissionDraft = { creditedTo: '', link: '', email: '', tracks: {} };
+const EMPTY: SubmissionDraft = { creditedTo: '', link: '', instagram: '', email: '', tracks: {} };
 
 /** Remembers, per Calendar, that this browser has already claimed a Day. */
 const rememberedKey = (submitSlug: string) => `advent.submitted.${submitSlug}`;

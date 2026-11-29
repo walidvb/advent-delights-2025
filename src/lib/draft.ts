@@ -20,6 +20,7 @@ export function readDraft(formData: FormData, variants: Variant[]): SubmissionDr
   return {
     creditedTo: text(formData.get('credited_to'), SHORT),
     link: text(formData.get('link'), LINK),
+    instagram: text(formData.get('instagram'), SHORT),
     email: text(formData.get('email'), SHORT),
     tracks: Object.fromEntries(
       variants.map(({ variant }) => [

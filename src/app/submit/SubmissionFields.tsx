@@ -75,6 +75,21 @@ export function ContributorFields({ draft }: { draft: SubmissionDraft }) {
         className={field}
       />
 
+      <label htmlFor="instagram" className="text-sm">
+        Your Instagram {optional}
+      </label>
+      <input
+        id="instagram"
+        name="instagram"
+        maxLength={200}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        defaultValue={draft.instagram}
+        placeholder="@yourname, or your profile's link"
+        className={field}
+      />
+
       <label htmlFor="email" className="text-sm">
         Your email address {optional}
       </label>

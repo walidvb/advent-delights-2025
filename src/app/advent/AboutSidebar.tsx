@@ -3,6 +3,7 @@
 import { motion, AnimatePresence } from 'motion/react';
 import { Contributor } from './types';
 import { SpinningDisk } from './SpinningDisk';
+import { instagramUrl } from '@/lib/instagram';
 
 interface AboutSidebarProps {
   isOpen: boolean;
@@ -67,9 +68,9 @@ export function AboutSidebar({
                   {contributors.map((contributor, index) => (
                     <span key={contributor.name}>
                       {index > 0 && ', '}
-                      {contributor.link ? (
+                      {contributor.link || contributor.instagram ? (
                         <a
-                          href={contributor.link}
+                          href={contributor.link || instagramUrl(contributor.instagram)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-teal-600 hover:text-teal-700 hover:underline"
