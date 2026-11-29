@@ -130,6 +130,21 @@ export function safeLink(raw: string): string | null {
   }
 }
 
+/** What a Contributor is told about a Spotify link, and what to give instead. */
+export const SPOTIFY_REFUSED = "Spotify links aren't accepted";
+export const SPOTIFY_INSTEAD = 'a Bandcamp, SoundCloud or YouTube link instead';
+
+/**
+ * Spotify, including its short links. Refused as a Track's link: the platform
+ * plays nothing from it.
+ */
+export function isSpotify(link: string): boolean {
+  const host = new URL(link).hostname.toLowerCase();
+  return ['spotify.com', 'spotify.link', 'spoti.fi'].some(
+    (domain) => host === domain || host.endsWith(`.${domain}`),
+  );
+}
+
 /**
  * The one thing wrong with a draft, in words a Contributor can act on, or null.
  * Links are rewritten in place to the form that will be stored.
@@ -157,6 +172,7 @@ export function draftProblem(draft: SubmissionDraft, variants: Variant[]): strin
     const url = safeLink(track.url);
     if (url === null) return `The ${which} track's link doesn't look like a web address.`;
     track.url = url;
+    if (isSpotify(url)) return `${SPOTIFY_REFUSED} — give the ${which} track as ${SPOTIFY_INSTEAD}.`;
     const buyLink = safeLink(track.buyLink);
     if (buyLink === null) return `The ${which} track's buy link doesn't look like a web address.`;
     track.buyLink = buyLink;

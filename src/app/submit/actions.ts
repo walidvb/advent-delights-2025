@@ -14,7 +14,11 @@ import {
   editPath,
   getSubmission,
   getSubmitView,
+  isSpotify,
   readDraft,
+  safeLink,
+  SPOTIFY_INSTEAD,
+  SPOTIFY_REFUSED,
   updateSubmission,
   type SubmissionDraft,
 } from '@/lib/submissions';
@@ -166,6 +170,9 @@ export async function saveSubmissionAction(
  * in the Calendar at all.
  */
 export async function lookupTrackAction(url: string): Promise<TrackLookup | null> {
+  // Said as soon as the link is pasted, not only once the form is sent.
+  const link = safeLink(url.trim());
+  if (link && isSpotify(link)) return { problem: `${SPOTIFY_REFUSED} — use ${SPOTIFY_INSTEAD}.` };
   return lookupTrack(url);
 }
 

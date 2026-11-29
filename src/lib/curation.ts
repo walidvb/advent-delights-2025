@@ -12,6 +12,7 @@ import {
 import { purgeCalendarPayload } from './calendar-payload';
 import { coverPath } from './covers';
 import { getOwnedCalendar } from './calendars';
+import { editPath } from './submissions';
 
 /**
  * The Curator's view of their own Calendar: how full it is, who has claimed
@@ -69,7 +70,15 @@ export type RevealedTrack = {
   cover: string;
 };
 
-export type RevealedDay = { link: string; tracks: RevealedTrack[] };
+export type RevealedDay = {
+  link: string;
+  tracks: RevealedTrack[];
+  /**
+   * The Submission's own edit form. Handed out only here, past the spoil: the
+   * form shows every Track, so it is as much a spoiler as this.
+   */
+  editPath: string;
+};
 
 async function db() {
   const { env } = await getCloudflareContext({ async: true });
@@ -149,7 +158,7 @@ export async function revealDay(
 
   const { results } = await (await db())
     .prepare(
-      `select s.link, v.variant, v.label, t.url, t.title, t.artist, t.description,
+      `select s.link, s.edit_token, v.variant, v.label, t.url, t.title, t.artist, t.description,
               t.buy_link, t.cover_key, t.cover_url
          from submissions s
          join calendar_variants v on v.calendar_id = s.calendar_id
@@ -160,6 +169,7 @@ export async function revealDay(
     .bind(calendarId, day)
     .all<{
       link: string;
+      edit_token: string;
       variant: string;
       label: string;
       url: string | null;
@@ -175,6 +185,7 @@ export async function revealDay(
 
   return {
     link: results[0].link,
+    editPath: editPath(results[0].edit_token),
     tracks: results.map((row) => ({
       variant: row.variant,
       label: row.label,

@@ -107,6 +107,12 @@ export default async function CuratorDayPage({
               <p className="border-t border-zinc-100 pt-3 text-xs text-zinc-500">
                 Only you can see this. {dayDateLabel(calendar, day)} still reveals normally for everyone else.
               </p>
+              <Link
+                href={revealed.editPath}
+                className="self-start rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-50"
+              >
+                Edit submission
+              </Link>
             </div>
           ) : (
             <div className="flex items-center justify-between gap-4">
