@@ -4,7 +4,7 @@ import { getCurator } from '@/lib/auth';
 import { getOwnedCalendar } from '@/lib/calendars';
 import { getClaim, getClaims, revealDay } from '@/lib/curation';
 import { getDayToFill } from '@/lib/submissions';
-import { daysInCalendar } from '@/app/advent/reveal';
+import { dayDateLabel, daysInCalendar } from '@/app/advent/reveal';
 import { deleteSubmissionAction } from '@/app/dashboard/actions';
 import { FillForm } from './FillForm';
 
@@ -55,7 +55,7 @@ export default async function CuratorDayPage({
 
         <div className="rounded-2xl border border-white/70 bg-white/95 p-6 shadow-[0_10px_30px_rgba(0,0,0,.10)]">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-xs text-zinc-400">Day {day}</span>
+            <span className="font-mono text-xs text-zinc-400">{dayDateLabel(calendar, day)}</span>
           </div>
           <p className="mt-2 text-sm">
             Claimed by <strong>{claim.claimedBy}</strong>.
@@ -68,7 +68,7 @@ export default async function CuratorDayPage({
               type="submit"
               className="rounded-full border border-red-200 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
             >
-              Delete Day {day}
+              Delete {dayDateLabel(calendar, day)}
             </button>
             <span className="text-xs text-zinc-400">
               Frees the Day again — as long as it hasn&apos;t opened yet. No undo.
@@ -105,7 +105,7 @@ export default async function CuratorDayPage({
                 </p>
               )}
               <p className="border-t border-zinc-100 pt-3 text-xs text-zinc-500">
-                Only you can see this. Day {day} still reveals normally for everyone else.
+                Only you can see this. {dayDateLabel(calendar, day)} still reveals normally for everyone else.
               </p>
             </div>
           ) : (
@@ -161,14 +161,14 @@ async function SelfFilledDay({
         <div className="flex items-center justify-between text-sm text-zinc-600">
           <Link href={base}>← Back to the Calendar</Link>
           <span className="flex gap-4">
-            {day > 1 && <Link href={`${base}/day/${day - 1}`}>‹ Day {day - 1}</Link>}
-            {day < lastDay && <Link href={`${base}/day/${day + 1}`}>Day {day + 1} ›</Link>}
+            {day > 1 && <Link href={`${base}/day/${day - 1}`}>‹ {dayDateLabel(target.span, day - 1)}</Link>}
+            {day < lastDay && <Link href={`${base}/day/${day + 1}`}>{dayDateLabel(target.span, day + 1)} ›</Link>}
           </span>
         </div>
 
         <div className={card}>
           <div className="mb-4 flex items-baseline justify-between">
-            <h1 className="font-title text-3xl font-light">Day {day}</h1>
+            <h1 className="font-title text-3xl font-light">{dayDateLabel(target.span, day)}</h1>
             <span className="font-mono text-xs text-zinc-400">
               {target.claimed ? 'filled' : 'empty'}
             </span>
@@ -203,7 +203,7 @@ async function SelfFilledDay({
               type="submit"
               className="shrink-0 rounded-full border border-red-200 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
             >
-              Empty Day {day}
+              Empty {dayDateLabel(target.span, day)}
             </button>
             <span className="text-xs text-zinc-400">
               Removes what&apos;s on this Day — as long as it hasn&apos;t opened yet. No undo.

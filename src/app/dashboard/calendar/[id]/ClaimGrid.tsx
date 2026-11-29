@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useOptimistic, useState, useTransition } from 'react';
 import type { CuratedDay, MoveResult } from '@/lib/curation';
-import { dayDateLabel, gridOffset, moveWithShift, type DayMove, type Span } from '@/app/advent/reveal';
+import { dayDate, dayDateLabel, gridOffset, moveWithShift, type DayMove, type Span } from '@/app/advent/reveal';
 import { moveSubmissionAction } from '@/app/dashboard/actions';
 
 /**
@@ -127,8 +127,9 @@ export function ClaimGrid({
                 over === day.day ? 'ring-2 ring-zinc-900' : ''
               } ${dragged === day.day ? 'opacity-40' : ''}`}
             >
+              {/* The date, not the position: the last door reads 24 whatever the start. */}
               <span className="absolute left-1.5 top-1 font-mono text-[10px] text-zinc-400">
-                {day.day}
+                {dayDate(span, day.day).getDate()}
               </span>
               <span className="line-clamp-2 text-[9px] font-medium leading-tight [overflow-wrap:anywhere] sm:px-1 sm:text-[11px]">
                 {label}

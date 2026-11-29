@@ -3,6 +3,7 @@
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useId, useMemo, useState } from 'react';
 import { useAdventDay } from './AdventDayContext';
+import { dayDate } from './reveal';
 import { Day, TrackVariant } from './types';
 import { cn } from '@/lib/utils';
 import { swapPop } from './swap-pop';
@@ -70,7 +71,7 @@ export function CalendarCard({
   entranceDelay,
   swapStep,
 }: CalendarCardProps) {
-  const { currentDayIndex, variant, mood } = useAdventDay();
+  const { currentDayIndex, variant, mood, span } = useAdventDay();
   const isInactive = day.dayIndex > currentDayIndex;
   const isToday = day.dayIndex === currentDayIndex;
   const isUnrevealed = !isInactive && !isRevealed;
@@ -390,7 +391,7 @@ export function CalendarCard({
           } as React.CSSProperties
         }
       >
-        {day.dayIndex + 1}
+        {dayDate(span, day.dayIndex + 1).getDate()}
       </div>
 
       {!isInactive && isRevealed && (
