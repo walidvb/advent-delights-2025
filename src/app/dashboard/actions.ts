@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { getCurator, setPassword } from '@/lib/auth';
 import { createCalendar, updateCalendar, type ChosenSlug } from '@/lib/calendars';
-import { deleteSubmission } from '@/lib/curation';
+import { compactDays, deleteSubmission } from '@/lib/curation';
 import { DAYS_IN_CALENDAR } from '@/app/advent/reveal';
 import { resolveTracks } from '@/lib/media';
 import { draftProblem, fillDay, getDayToFill, readDraft, type SubmissionDraft } from '@/lib/submissions';
@@ -63,6 +63,22 @@ export async function deleteSubmissionAction(formData: FormData) {
   await deleteSubmission(id, curator.id, Number(formData.get('day')));
 
   redirect(`/dashboard/calendar/${id}`);
+}
+
+/**
+ * Pulls claimed Days up into the free ones, leaving the free Days at the end.
+ * Sent from the dashboard list and from a Calendar's own page, and goes back to
+ * whichever one it came from. Ownership is checked inside `compactDays`.
+ */
+export async function compactDaysAction(formData: FormData) {
+  const curator = await getCurator();
+  if (!curator) redirect('/sign-in');
+
+  const id = String(formData.get('id') ?? '');
+  const moved = await compactDays(id, curator.id).catch(() => 'failed' as const);
+
+  const back = formData.get('from') === 'list' ? '/dashboard' : `/dashboard/calendar/${id}`;
+  redirect(`${back}?compacted=${moved ?? 0}`);
 }
 
 export async function setPasswordAction(formData: FormData) {

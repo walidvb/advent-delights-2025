@@ -6,6 +6,7 @@ import { calendarPath, getOwnedCalendar, submitPath } from '@/lib/calendars';
 import { getClaims } from '@/lib/curation';
 import { updateCalendarAction } from '@/app/dashboard/actions';
 import { CopyLink } from '@/app/dashboard/CopyLink';
+import { CompactDays, CompactedNotice } from '@/app/dashboard/CompactDays';
 import { ClaimGrid } from './ClaimGrid';
 
 const field =
@@ -16,15 +17,22 @@ async function origin() {
   return `${incoming.get('x-forwarded-proto') ?? 'http'}://${incoming.get('host')}`;
 }
 
-export default async function CalendarSettingsPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CalendarSettingsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ compacted?: string }>;
+}) {
   const curator = await getCurator();
   if (!curator) redirect('/sign-in');
 
   const id = (await params).id;
-  const [calendar, claims, base] = await Promise.all([
+  const [calendar, claims, base, { compacted }] = await Promise.all([
     getOwnedCalendar(id, curator.id),
     getClaims(id, curator.id),
     origin(),
+    searchParams,
   ]);
   if (!calendar || !claims) notFound();
   const selfFilled = Boolean(calendar.self_filled);
@@ -58,6 +66,12 @@ export default async function CalendarSettingsPage({ params }: { params: Promise
                 : `${claims.claimedCount} of ${claims.days.length} days claimed. Who has which day is hidden until you ask — contents never.`}
             </p>
           </div>
+
+          <CompactedNotice compacted={compacted} />
+
+          {!selfFilled && (
+            <CompactDays calendarId={calendar.id} movableCount={claims.movableCount} from="calendar" />
+          )}
 
           <ClaimGrid
             calendarId={calendar.id}

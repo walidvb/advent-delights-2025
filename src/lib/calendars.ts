@@ -1,4 +1,5 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
+import { claimableDays, compactionMoves } from '@/app/advent/reveal';
 import { purgeCalendarPayload } from './calendar-payload';
 
 /**
@@ -31,6 +32,8 @@ export type CalendarWithCount = Calendar & {
   claimedCount: number;
   /** Who has submitted, most recent first, each name once. Never which Day is whose. */
   participants: string[];
+  /** How many claimed Days a compaction would pull up into free ones. */
+  movableCount: number;
 };
 
 /**
@@ -211,31 +214,38 @@ export async function listCalendars(curatorId: string): Promise<CalendarWithCoun
         order by c.created_at`,
     )
     .bind(curatorId)
-    .all<Omit<CalendarWithCount, 'participants'>>();
+    .all<Omit<CalendarWithCount, 'participants' | 'movableCount'>>();
 
-  // Name only, newest first: no day or tracks column, so the dashboard can't spoil anything.
+  // Name and Day, newest first: no tracks column, so the dashboard can't spoil
+  // anything. The Day is only counted, for the compact button — never paired
+  // with a name on the page.
   const { results: submissions } = await (await db())
     .prepare(
-      `select s.calendar_id, s.credited_to
+      `select s.calendar_id, s.credited_to, s.day
          from submissions s
          join calendars c on c.id = s.calendar_id
         where c.curator_id = ?1
         order by s.created_at desc`,
     )
     .bind(curatorId)
-    .all<{ calendar_id: string; credited_to: string }>();
+    .all<{ calendar_id: string; credited_to: string; day: number }>();
 
   // A Set keeps each name at its latest Submission.
   const participants = new Map<string, Set<string>>();
+  const days = new Map<string, number[]>();
   for (const row of submissions) {
     const names = participants.get(row.calendar_id) ?? new Set<string>();
     names.add(row.credited_to);
     participants.set(row.calendar_id, names);
+    days.set(row.calendar_id, [...(days.get(row.calendar_id) ?? []), row.day]);
   }
 
+  const now = new Date();
   return results.map((calendar) => ({
     ...calendar,
     participants: [...(participants.get(calendar.id) ?? [])],
+    movableCount: compactionMoves(days.get(calendar.id) ?? [], claimableDays(calendar.year, now))
+      .length,
   }));
 }
 

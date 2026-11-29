@@ -4,6 +4,7 @@ import { getCurator, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '@/lib/auth
 import { listCalendars } from '@/lib/calendars';
 import { signOutAction } from '@/app/sign-in/actions';
 import { setPasswordAction } from './actions';
+import { CompactDays, CompactedNotice } from './CompactDays';
 import { Occupancy } from '@/app/submit/Occupancy';
 
 const pill = 'rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-50 hover:opacity-90';
@@ -17,12 +18,12 @@ const PASSWORD_MESSAGES: Record<string, string> = {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ taken?: string; passwordSet?: string }>;
+  searchParams: Promise<{ taken?: string; passwordSet?: string; compacted?: string }>;
 }) {
   const curator = await getCurator();
   if (!curator) redirect('/sign-in');
 
-  const [{ taken, passwordSet }, calendars] = await Promise.all([searchParams, listCalendars(curator.id)]);
+  const [{ taken, passwordSet, compacted }, calendars] = await Promise.all([searchParams, listCalendars(curator.id)]);
 
   return (
     <main className="min-h-dvh bg-[url('/light.webp')] bg-cover bg-fixed bg-center">
@@ -61,6 +62,8 @@ export default async function DashboardPage({
           </p>
         )}
 
+        <CompactedNotice compacted={compacted} />
+
         {calendars.length === 0 ? (
           <div className="flex flex-col items-center gap-5 rounded-2xl border border-white/70 bg-white/90 p-10 text-center shadow-[0_12px_40px_rgba(0,0,0,.10)]">
             <div className="grid grid-cols-5 gap-1.5">
@@ -85,11 +88,11 @@ export default async function DashboardPage({
         ) : (
           <ul className="flex flex-col gap-3">
             {calendars.map((calendar) => (
-              <li key={calendar.id}>
-                <Link
-                  href={`/dashboard/calendar/${calendar.id}`}
-                  className="flex flex-col gap-3 rounded-2xl border border-white/70 bg-white/90 p-5 shadow-[0_1px_2px_rgba(0,0,0,.04),0_8px_24px_rgba(0,0,0,.06)] transition-shadow hover:shadow-[0_2px_4px_rgba(0,0,0,.06),0_14px_34px_rgba(0,0,0,.10)]"
-                >
+              <li
+                key={calendar.id}
+                className="flex flex-col gap-3 rounded-2xl border border-white/70 bg-white/90 p-5 shadow-[0_1px_2px_rgba(0,0,0,.04),0_8px_24px_rgba(0,0,0,.06)] transition-shadow has-[a:hover]:shadow-[0_2px_4px_rgba(0,0,0,.06),0_14px_34px_rgba(0,0,0,.10)]"
+              >
+                <Link href={`/dashboard/calendar/${calendar.id}`} className="flex flex-col gap-3">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
                     <div className="flex flex-col gap-0.5">
                       <span className="text-lg font-medium">
@@ -117,6 +120,10 @@ export default async function DashboardPage({
                     </ul>
                   )}
                 </Link>
+                {/* Outside the link: a form can't sit inside an anchor. */}
+                {!calendar.self_filled && (
+                  <CompactDays calendarId={calendar.id} movableCount={calendar.movableCount} from="list" />
+                )}
               </li>
             ))}
           </ul>

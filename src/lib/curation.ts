@@ -1,5 +1,5 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import { claimableDays, DAYS_IN_CALENDAR } from '@/app/advent/reveal';
+import { claimableDays, compactionMoves, DAYS_IN_CALENDAR } from '@/app/advent/reveal';
 import { purgeCalendarPayload } from './calendar-payload';
 import { coverPath } from './covers';
 import { getOwnedCalendar } from './calendars';
@@ -38,6 +38,8 @@ export type CalendarClaims = {
    * kept hidden.
    */
   participants: string[];
+  /** How many claimed Days `compactDays` would pull up into free ones. */
+  movableCount: number;
 };
 
 /** What is behind one door. Only ever built by `revealDay`. */
@@ -87,6 +89,7 @@ export async function getClaims(
     claimedCount: claimedBy.size,
     // Newest first already; a Set keeps each name at its latest Submission.
     participants: [...new Set(results.map((row) => row.credited_to))],
+    movableCount: compactionMoves([...claimedBy.keys()], [...claimable]).length,
     days: Array.from({ length: DAYS_IN_CALENDAR }, (_, i) => ({
       day: i + 1,
       claimedBy: claimedBy.get(i + 1) ?? null,
@@ -200,4 +203,46 @@ export async function deleteSubmission(
   // The Calendar has been written to, so the viewer's cached payload is stale.
   await purgeCalendarPayload(calendar.slug);
   return true;
+}
+
+/**
+ * Pulls claimed Days up into the free ones before them, so every free Day ends
+ * up at the end of the Calendar — where the Curator has the most time left to
+ * find somebody for it. See `compactionMoves` for which Day goes where; Days 24
+ * and 25 never move, and neither does a Day that has revealed.
+ *
+ * Nobody is told. A Contributor is never shown their Day, so a Submission
+ * changing Day before it reveals changes nothing they could have seen.
+ *
+ * Returns how many Submissions moved, or null when the Calendar is not theirs.
+ * A Contributor claiming one of the target Days mid-move fails the whole batch
+ * on the unique index, leaving everything where it was.
+ */
+export async function compactDays(calendarId: string, curatorId: string): Promise<number | null> {
+  const calendar = await getOwnedCalendar(calendarId, curatorId);
+  if (!calendar) return null;
+
+  const database = await db();
+  const { results } = await database
+    .prepare('select day from submissions where calendar_id = ?1')
+    .bind(calendarId)
+    .all<{ day: number }>();
+  const moves = compactionMoves(
+    results.map((row) => row.day),
+    claimableDays(calendar.year, new Date()),
+  );
+  if (moves.length === 0) return 0;
+
+  // In order: each move's target is free when it runs, so the unique index on
+  // (calendar_id, day) holds at every step of the transaction.
+  await database.batch(
+    moves.map(({ from, to }) =>
+      database
+        .prepare('update submissions set day = ?3 where calendar_id = ?1 and day = ?2')
+        .bind(calendarId, from, to),
+    ),
+  );
+
+  await purgeCalendarPayload(calendar.slug);
+  return moves.length;
 }

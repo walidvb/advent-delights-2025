@@ -1,5 +1,11 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import { claimableDays, DAYS_IN_CALENDAR, isArchived, revealedDayCount } from '@/app/advent/reveal';
+import {
+  claimableDays,
+  DAYS_IN_CALENDAR,
+  fillsEarliest,
+  isArchived,
+  revealedDayCount,
+} from '@/app/advent/reveal';
 import { purgeCalendarPayload } from './calendar-payload';
 import { getOwnedCalendar } from './calendars';
 import { LINK } from './draft';
@@ -26,7 +32,8 @@ export { readDraft } from './draft';
  * **The Day is dealt, not chosen** — to a Contributor. (A Self-filled
  * Calendar's Curator picks theirs: `fillDay`.) A Contributor never sees which Days are
  * free, only how full the Calendar is. `createSubmission` picks a random
- * still-claimable Day itself, at the moment of insert — reserving one earlier,
+ * still-claimable Day itself — the earliest one instead, once December is
+ * five days off (`fillsEarliest`) — at the moment of insert — reserving one earlier,
  * when the claim form is first opened, would let an abandoned form squat a Day
  * forever with nothing behind it.
  */
@@ -264,12 +271,14 @@ export type ClaimResult =
   | 'full'
   | 'taken';
 
-/** How many random deals to try before admitting the deck is effectively full. */
+/** How many deals to try before admitting the deck is effectively full. */
 const DEAL_ATTEMPTS = 8;
 
 /**
  * A Day nobody has claimed yet and that has not revealed, or null once there
- * is nothing left to deal. Read fresh on every attempt: a Day another
+ * is nothing left to deal. Random until five days before December, the
+ * earliest free one from then on, so late Submissions close the gaps nearest
+ * the first door. Read fresh on every attempt: a Day another
  * Contributor just took is not offered a second time within the same call.
  */
 async function dealADay(
@@ -288,6 +297,7 @@ async function dealADay(
   const free = claimable.filter((day) => !taken.has(day));
   if (free.length === 0) return null;
 
+  if (fillsEarliest(year, new Date())) return free[0];
   return free[Math.floor(Math.random() * free.length)];
 }
 
