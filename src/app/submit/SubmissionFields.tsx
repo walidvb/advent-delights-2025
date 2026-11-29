@@ -6,6 +6,7 @@ import { lookupTrackAction, uploadCoverAction } from './actions';
 import { TrackPreview } from './TrackPreview';
 import { COVER_TYPES, coverPath, coverProblem, resizeCover } from '@/lib/covers';
 import type { ReleaseTrack } from '@/lib/media';
+import { isStaleAction, keepAndReload } from '@/lib/stale-deploy';
 import type { SubmissionDraft, TrackDraft, Variant } from '@/lib/submissions';
 
 /**
@@ -36,6 +37,9 @@ const SETTLE_MS = 600;
  * only ever stores images for a Calendar the uploader can actually submit to.
  */
 export type UploadAuth = { submit_slug: string } | { edit_token: string };
+
+/** Which form's answers are kept across a stale-deploy reload: one per Calendar or Submission. */
+export const keptKeyFor = (auth: UploadAuth) => Object.entries(auth)[0].join(':');
 
 /**
  * Who to credit: the name, an optional link to themselves, an optional email.
@@ -146,6 +150,8 @@ export function TrackFields({
   track: TrackDraft | undefined;
   auth: UploadAuth;
 }) {
+  const fieldset = useRef<HTMLFieldSetElement>(null);
+  const keptKey = keptKeyFor(auth);
   const [values, setValues] = useState<Prefillable>({
     url: track?.url ?? '',
     title: track?.title ?? '',
@@ -194,7 +200,9 @@ export function TrackFields({
     const timer = setTimeout(async () => {
       settled.current = url;
       setLooking(true);
-      const found = await lookupTrackAction(url).catch(() => null);
+      const found = await lookupTrackAction(url).catch((error) =>
+        isStaleAction(error) ? keepAndReload(fieldset.current?.form, keptKey) : null,
+      );
       if (!live) return;
       setLooking(false);
       setProblem(found && 'problem' in found ? found.problem : '');
@@ -221,7 +229,7 @@ export function TrackFields({
       live = false;
       clearTimeout(timer);
     };
-  }, [values.url, track?.providerTrackId]);
+  }, [values.url, track?.providerTrackId, keptKey]);
 
   // The picked track's stream, or — on the edit form, before any lookup — the stored one.
   const previewStream =
@@ -277,7 +285,9 @@ export function TrackFields({
           ? { ...current, busy: false, error: result.error }
           : { key: result.key, busy: false, error: '' },
       );
-    } catch {
+    } catch (error) {
+      // The image is lost with the page, but everything typed is kept.
+      if (isStaleAction(error)) return keepAndReload(fieldset.current?.form, keptKey);
       setCover((current) => ({
         ...current,
         busy: false,
@@ -288,7 +298,7 @@ export function TrackFields({
   }
 
   return (
-    <fieldset className="mt-2 flex flex-col gap-3 rounded-md border border-border p-4">
+    <fieldset ref={fieldset} className="mt-2 flex flex-col gap-3 rounded-md border border-border p-4">
       <legend className="font-title text-2xl">{label}</legend>
 
       <label htmlFor={`${variant}.url`} className="text-sm">

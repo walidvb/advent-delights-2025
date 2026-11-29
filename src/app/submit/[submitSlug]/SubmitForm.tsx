@@ -5,8 +5,9 @@ import { useActionState, useEffect, useRef, useState, useSyncExternalStore } fro
 import { CopyLink } from '@/app/dashboard/CopyLink';
 import { HowItWorks, type HowItWorksHandle } from '../HowItWorks';
 import { Occupancy } from '../Occupancy';
-import { ContributorFields, TrackFields, button } from '../SubmissionFields';
+import { ContributorFields, TrackFields, button, keptKeyFor } from '../SubmissionFields';
 import { submitAction, type SubmitState } from '../actions';
+import { isStaleAction, keepAndReload, takeKept } from '@/lib/stale-deploy';
 import type { SubmissionDraft, SubmitView } from '@/lib/submissions';
 
 /**
@@ -40,9 +41,33 @@ function useRemembered(submitSlug: string) {
 }
 
 export function SubmitForm({ view }: { view: SubmitView }) {
-  const [state, act, pending] = useActionState<SubmitState, FormData>(submitAction, { attempt: 0 });
+  const keptKey = keptKeyFor({ submit_slug: view.submitSlug });
+  const [state, act, pending] = useActionState<SubmitState, FormData>(
+    async (previous, formData) => {
+      try {
+        return await submitAction(previous, formData);
+      } catch (error) {
+        if (isStaleAction(error)) return keepAndReload(formData, keptKey);
+        throw error;
+      }
+    },
+    { attempt: 0 },
+  );
   const [started, setStarted] = useState(false);
+  /** What was typed before a stale-deploy reload, if this load is one. */
+  const [kept, setKept] = useState<SubmissionDraft | null>(null);
   const alreadyClaimed = useRemembered(view.submitSlug);
+
+  // After the page reloaded itself, it lands back on the wizard, filled in. In
+  // an effect, not the initial state: the server rendered the deal card, and
+  // the first client render has to match it.
+  useEffect(() => {
+    const draft = takeKept(keptKey, view.variants);
+    if (!draft) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is client-only, read once
+    setKept(draft);
+    setStarted(true);
+  }, [keptKey, view.variants]);
 
   useEffect(() => {
     if (!state.claimed) return;
@@ -97,6 +122,7 @@ export function SubmitForm({ view }: { view: SubmitView }) {
           <input type="hidden" name="submit_slug" value={view.submitSlug} />
           <Wizard
             view={view}
+            kept={kept}
             error={state.error}
             pending={pending}
             attempt={state.attempt}
@@ -184,17 +210,20 @@ const ASKS: Record<string, { icon: string; ask: string }> = {
 
 function Wizard({
   view,
+  kept,
   error,
   pending,
   attempt,
 }: {
   view: SubmitView;
+  kept: SubmissionDraft | null;
   error?: string;
   pending: boolean;
   attempt: number;
 }) {
   const totalSteps = view.variants.length + 1;
-  const [step, setStep] = useState(1);
+  // Kept answers were sent once already, from the last step.
+  const [step, setStep] = useState(kept ? totalSteps : 1);
   const stepRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   // A failed deal (the Day collided) leaves everything typed exactly where it
@@ -259,7 +288,7 @@ function Wizard({
             ))}
             .
           </p>
-          <TrackFields variant={variant} label={label} track={undefined} auth={{ submit_slug: view.submitSlug }} />
+          <TrackFields variant={variant} label={label} track={kept?.tracks[variant]} auth={{ submit_slug: view.submitSlug }} />
         </div>
       ))}
 
@@ -271,7 +300,7 @@ function Wizard({
         className="flex flex-col gap-4 rounded-2xl border border-white/70 bg-white/95 p-6 shadow-[0_10px_30px_rgba(0,0,0,.08)]"
       >
         <h3 className="font-title text-xl font-light">And you</h3>
-        <ContributorFields draft={EMPTY} />
+        <ContributorFields draft={kept ?? EMPTY} />
       </div>
 
       {error && (
