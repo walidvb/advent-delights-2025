@@ -1,6 +1,6 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { notFound } from 'next/navigation';
-import { isArchived } from '@/app/advent/reveal';
+import { isArchived, type StartMode } from '@/app/advent/reveal';
 import { getCurator } from './auth';
 import { purgeCalendarPayload } from './calendar-payload';
 
@@ -19,6 +19,7 @@ export type AdminCalendar = {
   id: string;
   name: string;
   year: number;
+  start_mode: StartMode;
   slug: string;
   selfFilled: boolean;
   curatorEmail: string;
@@ -43,7 +44,7 @@ export async function listAllCalendars(): Promise<AdminCalendar[]> {
   const [calendars, claims] = await Promise.all([
     database
       .prepare(
-        `select c.id, c.name, c.year, c.slug, c.self_filled as selfFilled, cu.email as curatorEmail
+        `select c.id, c.name, c.year, c.start_mode, c.slug, c.self_filled as selfFilled, cu.email as curatorEmail
            from calendars c join curators cu on cu.id = c.curator_id
           order by c.year desc, c.created_at desc`,
       )
@@ -110,10 +111,10 @@ export async function deleteSubmission(calendarId: string, day: number): Promise
   await requireAdmin();
   const database = await db();
   const calendar = await database
-    .prepare('select slug, year from calendars where id = ?1')
+    .prepare('select slug, year, start_mode from calendars where id = ?1')
     .bind(calendarId)
-    .first<{ slug: string; year: number }>();
-  if (!calendar || isArchived(calendar.year, new Date())) return;
+    .first<{ slug: string; year: number; start_mode: StartMode }>();
+  if (!calendar || isArchived(calendar, new Date())) return;
 
   await database.batch([
     database

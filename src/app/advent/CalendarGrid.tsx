@@ -1,12 +1,12 @@
 'use client';
 
 import { CalendarCard } from './CalendarCard';
-import { gridOffset } from './reveal';
+import { gridOffset, type Span } from './reveal';
 import { sweepStep } from './swap-pop';
 import { Day } from './types';
 
 interface CalendarGridProps {
-  year: number;
+  span: Span;
   days: Day[];
   revealedIndices: Set<number>;
   playingIndex: number | null;
@@ -18,7 +18,7 @@ interface CalendarGridProps {
 
 
 export function CalendarGrid({
-  year,
+  span,
   days,
   revealedIndices,
   playingIndex,
@@ -27,7 +27,7 @@ export function CalendarGrid({
   onHover,
   onMobileSelect,
 }: CalendarGridProps) {
-  const offset = gridOffset(year);
+  const offset = gridOffset(span);
   return (
     <div className="overflow-auto px-2 sm:px-6 py-4">
       <div className="grid grid-cols-7 gap-1 sm:gap-4">

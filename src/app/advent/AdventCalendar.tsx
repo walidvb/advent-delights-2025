@@ -9,15 +9,16 @@ import { Player } from './Player';
 import { AboutSidebar } from './AboutSidebar';
 import { Day, Contributor } from './types';
 import { useAdventDay } from './AdventDayContext';
+import type { Span } from './reveal';
 
 interface AdventCalendarProps {
-  year: number;
+  span: Span;
   days: Day[];
   /** Null on a Self-filled Calendar, which credits nobody. */
   contributors: Contributor[] | null;
 }
 
-export function AdventCalendar({ year, days, contributors }: AdventCalendarProps) {
+export function AdventCalendar({ span, days, contributors }: AdventCalendarProps) {
   const {
     openedIndices,
     addOpenedIndex,
@@ -175,7 +176,7 @@ export function AdventCalendar({ year, days, contributors }: AdventCalendarProps
       </AnimatePresence>
       <Header onAboutClick={() => setIsAboutOpen(true)} />
       <CalendarGrid
-        year={year}
+        span={span}
         days={days}
         revealedIndices={openedSet}
         playingIndex={playingIndex}

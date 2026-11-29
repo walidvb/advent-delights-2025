@@ -1,5 +1,5 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import { claimableDays, compactionMoves } from '@/app/advent/reveal';
+import { claimableDays, compactionMoves, type StartMode } from '@/app/advent/reveal';
 import { purgeCalendarPayload } from './calendar-payload';
 
 /**
@@ -20,6 +20,8 @@ export type Calendar = {
   name: string;
   description: string;
   year: number;
+  /** Where its Days start — see `StartMode`. */
+  start_mode: StartMode;
   slug: string;
   submit_slug: string;
   is_public: number;
@@ -205,7 +207,7 @@ export async function createCalendar(
 export async function listCalendars(curatorId: string): Promise<CalendarWithCount[]> {
   const { results } = await (await db())
     .prepare(
-      `select c.id, c.name, c.description, c.year, c.slug, c.submit_slug, c.is_public, c.self_filled,
+      `select c.id, c.name, c.description, c.year, c.start_mode, c.slug, c.submit_slug, c.is_public, c.self_filled,
               count(s.id) as claimedCount
          from calendars c
          left join submissions s on s.calendar_id = c.id
@@ -246,8 +248,8 @@ export async function listCalendars(curatorId: string): Promise<CalendarWithCoun
     participants: [...(participants.get(calendar.id) ?? [])],
     movableCount: compactionMoves(
       days.get(calendar.id) ?? [],
-      claimableDays(calendar.year, now),
-      calendar.year,
+      claimableDays(calendar, now),
+      calendar,
     ).length,
   }));
 }
@@ -261,7 +263,7 @@ export async function listCalendars(curatorId: string): Promise<CalendarWithCoun
 export async function getOwnedCalendar(id: string, curatorId: string) {
   return await (await db())
     .prepare(
-      `select id, name, description, year, slug, submit_slug, is_public, self_filled
+      `select id, name, description, year, start_mode, slug, submit_slug, is_public, self_filled
          from calendars
         where id = ?1
           and (curator_id = ?2 or exists (select 1 from curators where id = ?2 and admin = 1))`,

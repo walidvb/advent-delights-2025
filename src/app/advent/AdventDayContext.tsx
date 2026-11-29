@@ -10,12 +10,12 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { useLocalStorage } from 'react-use';
-import { revealedDayCount } from './reveal';
+import { revealedDayCount, type Span } from './reveal';
 import { CalendarIdentity, Mood, TrackVariant } from './types';
 
 interface AdventDayContextValue {
   slug: string;
-  year: number;
+  span: Span;
   currentDayIndex: number;
   variants: TrackVariant[];
   variant: TrackVariant;
@@ -44,7 +44,7 @@ export function AdventDayProvider({
   // numbered from 1 there and 0-based here, hence the -1: -1 means nothing has
   // revealed yet.
   const [currentDayIndex] = useState<number>(
-    () => revealedDayCount(calendar.year, new Date()) - 1
+    () => revealedDayCount(calendar.span, new Date()) - 1
   );
   const { variants } = calendar;
   const [variant, setVariant] = useState<TrackVariant>(variants[0] ?? 'light');
@@ -87,7 +87,7 @@ export function AdventDayProvider({
   const value = useMemo(
     () => ({
       slug: calendar.slug,
-      year: calendar.year,
+      span: calendar.span,
       currentDayIndex,
       variants,
       variant,
@@ -100,7 +100,7 @@ export function AdventDayProvider({
     }),
     [
       calendar.slug,
-      calendar.year,
+      calendar.span,
       currentDayIndex,
       variants,
       variant,

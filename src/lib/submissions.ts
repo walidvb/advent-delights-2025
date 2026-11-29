@@ -5,6 +5,8 @@ import {
   fillsEarliest,
   isArchived,
   revealedDayCount,
+  type Span,
+  type StartMode,
 } from '@/app/advent/reveal';
 import { purgeCalendarPayload } from './calendar-payload';
 import { getOwnedCalendar } from './calendars';
@@ -53,6 +55,8 @@ export type SubmitView = {
   calendarName: string;
   /** The December the Calendar runs in. */
   year: number;
+  /** Where its Days start: with `year`, the Calendar's span. */
+  start_mode: StartMode;
   calendarSlug: string;
   submitSlug: string;
   variants: Variant[];
@@ -180,9 +184,16 @@ async function readVariants(calendarId: string): Promise<Variant[]> {
  */
 export async function getSubmitView(submitSlug: string): Promise<SubmitView | null> {
   const calendar = await (await db())
-    .prepare('select id, curator_id, name, slug, year from calendars where submit_slug = ?1')
+    .prepare('select id, curator_id, name, slug, year, start_mode from calendars where submit_slug = ?1')
     .bind(submitSlug)
-    .first<{ id: string; curator_id: string; name: string; slug: string; year: number }>();
+    .first<{
+      id: string;
+      curator_id: string;
+      name: string;
+      slug: string;
+      year: number;
+      start_mode: StartMode;
+    }>();
   if (!calendar) return null;
 
   // A Slug is a name, not a secret, so pointing at it gives nothing away —
@@ -201,18 +212,19 @@ export async function getSubmitView(submitSlug: string): Promise<SubmitView | nu
     .bind(calendar.id)
     .all<{ day: number }>();
   const claimedDays = new Set(claimed.map((row) => row.day));
-  const claimable = claimableDays(calendar.year, new Date());
+  const claimable = claimableDays(calendar, new Date());
 
   return {
     calendarName: calendar.name,
     year: calendar.year,
+    start_mode: calendar.start_mode,
     calendarSlug: calendar.slug,
     submitSlug,
     variants: await readVariants(calendar.id),
-    totalDays: daysInCalendar(calendar.year),
+    totalDays: daysInCalendar(calendar),
     claimedCount: claimedDays.size,
     claimableCount: claimable.filter((day) => !claimedDays.has(day)).length,
-    revealedCount: revealedDayCount(calendar.year, new Date()),
+    revealedCount: revealedDayCount(calendar, new Date()),
     lastYearSlug: lastYear?.slug ?? null,
   };
 }
@@ -284,9 +296,9 @@ const DEAL_ATTEMPTS = 8;
 async function dealADay(
   database: D1Database,
   calendarId: string,
-  year: number,
+  span: Span,
 ): Promise<number | null> {
-  const claimable = claimableDays(year, new Date());
+  const claimable = claimableDays(span, new Date());
   if (claimable.length === 0) return null;
 
   const { results } = await database
@@ -297,7 +309,7 @@ async function dealADay(
   const free = claimable.filter((day) => !taken.has(day));
   if (free.length === 0) return null;
 
-  if (fillsEarliest(year, new Date())) return free[0];
+  if (fillsEarliest(span, new Date())) return free[0];
   return free[Math.floor(Math.random() * free.length)];
 }
 
@@ -314,15 +326,15 @@ export async function createSubmission(
 ): Promise<ClaimResult> {
   const database = await db();
   const calendar = await database
-    .prepare('select id, slug, year from calendars where submit_slug = ?1')
+    .prepare('select id, slug, year, start_mode from calendars where submit_slug = ?1')
     .bind(submitSlug)
-    .first<{ id: string; slug: string; year: number }>();
+    .first<{ id: string; slug: string; year: number; start_mode: StartMode }>();
   if (!calendar) return 'not-found';
 
   const variants = await readVariants(calendar.id);
 
   for (let attempt = 0; attempt < DEAL_ATTEMPTS; attempt++) {
-    const day = await dealADay(database, calendar.id, calendar.year);
+    const day = await dealADay(database, calendar.id, calendar);
     if (day === null) return 'full';
 
     const id = crypto.randomUUID().replaceAll('-', '');
@@ -386,7 +398,8 @@ export async function getSubmission(editToken: string): Promise<OwnSubmission | 
   const submission = await database
     .prepare(
       `select s.id, s.calendar_id, s.day, s.credited_to, s.link, s.email,
-              c.name as calendar_name, c.slug as calendar_slug, c.year as calendar_year
+              c.name as calendar_name, c.slug as calendar_slug, c.year as calendar_year,
+              c.start_mode as calendar_start_mode
          from submissions s join calendars c on c.id = s.calendar_id
         where s.edit_token = ?1`,
     )
@@ -401,6 +414,7 @@ export async function getSubmission(editToken: string): Promise<OwnSubmission | 
       calendar_name: string;
       calendar_slug: string;
       calendar_year: number;
+      calendar_start_mode: StartMode;
     }>();
   if (!submission) return null;
 
@@ -430,7 +444,10 @@ export async function getSubmission(editToken: string): Promise<OwnSubmission | 
     calendarName: submission.calendar_name,
     calendarSlug: submission.calendar_slug,
     variants,
-    archived: isArchived(submission.calendar_year, new Date()),
+    archived: isArchived(
+      { year: submission.calendar_year, start_mode: submission.calendar_start_mode },
+      new Date(),
+    ),
     draft: {
       creditedTo: submission.credited_to,
       link: submission.link,
@@ -478,14 +495,22 @@ export async function updateSubmission(
   const database = await db();
   const submission = await database
     .prepare(
-      `select s.id, c.slug as calendar_slug, c.year as calendar_year from submissions s
+      `select s.id, c.slug as calendar_slug, c.year as calendar_year,
+              c.start_mode as calendar_start_mode
+         from submissions s
          join calendars c on c.id = s.calendar_id
         where s.edit_token = ?1`,
     )
     .bind(editToken)
-    .first<{ id: string; calendar_slug: string; calendar_year: number }>();
+    .first<{
+      id: string;
+      calendar_slug: string;
+      calendar_year: number;
+      calendar_start_mode: StartMode;
+    }>();
   if (!submission) return null;
-  if (isArchived(submission.calendar_year, new Date())) return 'archived';
+  const span = { year: submission.calendar_year, start_mode: submission.calendar_start_mode };
+  if (isArchived(span, new Date())) return 'archived';
 
   const variants = Object.keys(draft.tracks);
   await database.batch([
@@ -524,7 +549,7 @@ export async function getDayToFill(
   draft: SubmissionDraft;
   claimed: boolean;
   archived: boolean;
-  year: number;
+  span: Span;
 } | null> {
   const calendar = await getOwnedCalendar(calendarId, curatorId);
   if (!calendar?.self_filled) return null;
@@ -542,7 +567,7 @@ export async function getDayToFill(
         draft: submission.draft,
         claimed: true,
         archived: submission.archived,
-        year: calendar.year,
+        span: calendar,
       };
     }
   }
@@ -551,8 +576,8 @@ export async function getDayToFill(
     variants: await readVariants(calendarId),
     draft: { creditedTo: calendar.name, link: '', email: '', tracks: {} },
     claimed: false,
-    archived: isArchived(calendar.year, new Date()),
-    year: calendar.year,
+    archived: isArchived(calendar, new Date()),
+    span: calendar,
   };
 }
 
@@ -575,7 +600,7 @@ export async function fillDay(
 ): Promise<FillResult> {
   const calendar = await getOwnedCalendar(calendarId, curatorId);
   if (!calendar?.self_filled) return 'not-found';
-  if (isArchived(calendar.year, new Date())) return 'archived';
+  if (isArchived(calendar, new Date())) return 'archived';
 
   const database = await db();
   const existing = await database
@@ -590,7 +615,7 @@ export async function fillDay(
     return updated ?? 'not-found';
   }
 
-  if (!claimableDays(calendar.year, new Date()).includes(day)) return 'revealed';
+  if (!claimableDays(calendar, new Date()).includes(day)) return 'revealed';
 
   const id = crypto.randomUUID().replaceAll('-', '');
   const variants = await readVariants(calendarId);

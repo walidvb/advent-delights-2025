@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useOptimistic, useState, useTransition } from 'react';
 import type { CuratedDay, MoveResult } from '@/lib/curation';
-import { dayDateLabel, gridOffset, moveWithShift, type DayMove } from '@/app/advent/reveal';
+import { dayDateLabel, gridOffset, moveWithShift, type DayMove, type Span } from '@/app/advent/reveal';
 import { moveSubmissionAction } from '@/app/dashboard/actions';
 
 /**
@@ -27,17 +27,17 @@ import { moveSubmissionAction } from '@/app/dashboard/actions';
  */
 export function ClaimGrid({
   calendarId,
-  year,
+  span,
   days,
   selfFilled,
 }: {
   calendarId: string;
-  year: number;
+  span: Span;
   days: CuratedDay[];
   selfFilled: boolean;
 }) {
   const [showNames, setShowNames] = useState(false);
-  const offset = gridOffset(year);
+  const offset = gridOffset(span);
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [shownDays, moveOptimistically] = useOptimistic(days, applyMove);
@@ -118,7 +118,7 @@ export function ClaimGrid({
 
           const cell = (
             <div
-              title={dayDateLabel(year, day.day)}
+              title={dayDateLabel(span, day.day)}
               className={`relative flex aspect-square flex-col items-center justify-center rounded-lg px-0 pt-2.5 text-center sm:p-1 ${tone} ${
                 over === day.day ? 'ring-2 ring-zinc-900' : ''
               } ${dragged === day.day ? 'opacity-40' : ''}`}

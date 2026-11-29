@@ -9,11 +9,17 @@ import {
   setSelfFilledAction,
 } from './actions';
 import { ConfirmDelete } from './ConfirmDelete';
+import { StartChangedNotice, StartModeToggle } from '@/app/dashboard/StartModeToggle';
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ start?: string }>;
+}) {
   const admin = await requireAdmin();
   const calendars = await listAllCalendars();
   const now = new Date();
+  const { start } = await searchParams;
 
   return (
     <main className="min-h-dvh bg-[url('/light.webp')] bg-cover bg-fixed bg-center">
@@ -35,9 +41,11 @@ export default async function AdminPage() {
           <p className="text-sm text-zinc-600">{calendars.length} on the platform.</p>
         </div>
 
+        <StartChangedNotice start={start} />
+
         <ul className="flex flex-col gap-3">
           {calendars.map((calendar) => {
-            const archived = isArchived(calendar.year, now);
+            const archived = isArchived(calendar, now);
             return (
               <li
                 key={calendar.id}
@@ -49,7 +57,7 @@ export default async function AdminPage() {
                       {calendar.name} <span className="text-sm text-zinc-500">{calendar.year}</span>
                     </Link>
                     <span className="truncate text-sm text-zinc-500">
-                      {calendar.curatorEmail} · {calendar.claims.length} of {daysInCalendar(calendar.year)} claimed
+                      {calendar.curatorEmail} · {calendar.claims.length} of {daysInCalendar(calendar)} claimed
                       {archived && ' · Archived'}
                     </span>
                     <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
@@ -74,6 +82,11 @@ export default async function AdminPage() {
                         </button>
                       </form>
                     </div>
+                    {!archived && (
+                      <div className="mt-2">
+                        <StartModeToggle calendarId={calendar.id} span={calendar} from="admin" />
+                      </div>
+                    )}
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <form action={refreshCalendarAction.bind(null, calendar.id)}>

@@ -105,7 +105,7 @@ export default function Home() {
             {[
               ['01', 'Start a calendar and name it.'],
               ['02', 'Send the submit link to your people.'],
-              ['03', 'From November 29, one day opens at a time.'],
+              ['03', 'From Advent Sunday, one day opens at a time.'],
             ].map(([n, copy]) => (
               <div key={n} className="flex max-w-[150px] flex-col gap-1.5">
                 <span className={cn('font-mono text-[11px]', faint)}>{n}</span>

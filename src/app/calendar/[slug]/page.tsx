@@ -33,10 +33,11 @@ export default async function CalendarPage({
   const { slug } = await params;
   const calendar = await getCalendarPayload(slug);
   if (!calendar) notFound();
+  const span = { year: calendar.year, start_mode: calendar.start_mode };
 
   return (
-    <AdventDayProvider calendar={{ slug: calendar.slug, year: calendar.year, variants: calendar.variants }}>
-      <AdventCalendar year={calendar.year} days={calendar.days} contributors={calendar.contributors} />
+    <AdventDayProvider calendar={{ slug: calendar.slug, span, variants: calendar.variants }}>
+      <AdventCalendar span={span} days={calendar.days} contributors={calendar.contributors} />
     </AdventDayProvider>
   );
 }

@@ -3,25 +3,51 @@
  * be claimed.
  *
  * Reveal is an honour system judged against the viewer's own device, so these
- * are plain functions of a Calendar's year and a moment — no clock read, no
+ * are plain functions of a Calendar's span and a moment — no clock read, no
  * timezone handling, no year written in. Callers pass `new Date()`.
  */
 
 /**
- * The first year whose Calendars run from the 29th of November to the 24th of
- * December. Earlier Calendars kept their twenty-five Days in December, and an
- * Archive keeps the dates it opened on.
+ * Where a Calendar starts: on Advent Sunday — the fourth Sunday before
+ * Christmas — or on the 1st of December. Either way it ends on the 24th.
  */
-const LONG_SEASON_FROM = 2026;
+export type StartMode = 'advent' | 'december';
+
+export const START_MODES: Record<StartMode, string> = {
+  advent: 'Advent Sunday',
+  december: 'December 1st',
+};
+
+/** What decides a Calendar's dates: its year and where it starts. */
+export type Span = { year: number; start_mode: StartMode };
+
+/**
+ * The first year whose Calendars end on the 24th and may start on Advent
+ * Sunday. Earlier Calendars kept their twenty-five Days in December, whatever
+ * their start, and an Archive keeps the dates it opened on.
+ */
+const CHOOSABLE_FROM = 2026;
 
 const NOVEMBER = 10;
 const DECEMBER = 11;
 
+/** Whether this Calendar's start can be chosen at all. */
+export function hasChoosableStart(span: Span): boolean {
+  return span.year >= CHOOSABLE_FROM;
+}
+
+/** The fourth Sunday before Christmas: the Sunday on or before the 24th, three weeks back. */
+function adventSunday(year: number): Date {
+  const eve = new Date(year, DECEMBER, 24);
+  return addDays(eve, -eve.getDay() - 21);
+}
+
 /** When a Calendar's Day 1 reveals, and how many Days it has. */
-function season(year: number): { first: Date; days: number } {
-  return year >= LONG_SEASON_FROM
-    ? { first: new Date(year, NOVEMBER, 29), days: 26 }
-    : { first: new Date(year, DECEMBER, 1), days: 25 };
+function season(span: Span): { first: Date; days: number } {
+  if (!hasChoosableStart(span)) return { first: new Date(span.year, DECEMBER, 1), days: 25 };
+  const first =
+    span.start_mode === 'december' ? new Date(span.year, DECEMBER, 1) : adventSunday(span.year);
+  return { first, days: daysBetween(first, new Date(span.year, DECEMBER, 24)) + 1 };
 }
 
 /** Local midnight `days` dates after `date`'s own. */
@@ -29,53 +55,60 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
-/**
- * How many Days a Calendar has: twenty-six, the 29th of November to the 24th
- * of December — twenty-five, all in December, before 2026.
- */
-export function daysInCalendar(year: number): number {
-  return season(year).days;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** Whole dates from `from` to `to`, both read as local dates. */
+function daysBetween(from: Date, to: Date): number {
+  // Rounded: a daylight-saving change makes a local day 23 or 25 hours long.
+  return Math.round((addDays(to, 0).getTime() - addDays(from, 0).getTime()) / MS_PER_DAY);
 }
 
+/**
+ * How many Days a Calendar has: from its first date to the 24th of December —
+ * twenty-four from the 1st, twenty-two to twenty-eight from Advent Sunday,
+ * which moves. Twenty-five, all in December, before 2026.
+ */
+export function daysInCalendar(span: Span): number {
+  return season(span).days;
+}
+
+/** The most Days any Calendar can have: Advent Sunday on the 27th of November. */
+export const MAX_DAYS_IN_CALENDAR = 28;
+
 /** The calendar date Day `day` reveals on. */
-export function dayDate(year: number, day: number): Date {
-  return addDays(season(year).first, day - 1);
+export function dayDate(span: Span, day: number): Date {
+  return addDays(season(span).first, day - 1);
 }
 
 /** "November 29", "December 24": the date a Day reveals on, for display. */
-export function dayDateLabel(year: number, day: number): string {
-  const date = dayDate(year, day);
+export function dayDateLabel(span: Span, day: number): string {
+  const date = dayDate(span, day);
   return `${date.getMonth() === NOVEMBER ? 'November' : 'December'} ${date.getDate()}`;
 }
 
 /** Weeks run Monday to Sunday, so Day 1 sits under its own weekday. */
-export function gridOffset(year: number): number {
-  return (season(year).first.getDay() + 6) % 7;
+export function gridOffset(span: Span): number {
+  return (season(span).first.getDay() + 6) % 7;
 }
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * How many of a Calendar's Days have revealed at `now`: none before Day 1's
  * date, one more per elapsed date, all of them once the last one is past. Days
  * are numbered from 1, so the count is also the highest Day that has revealed.
  */
-export function revealedDayCount(year: number, now: Date): number {
-  const { first } = season(year);
-  const today = addDays(now, 0);
-  // Rounded: a daylight-saving change makes a local day 23 or 25 hours long.
-  const elapsed = Math.round((today.getTime() - first.getTime()) / MS_PER_DAY);
-  return Math.max(0, Math.min(daysInCalendar(year), elapsed + 1));
+export function revealedDayCount(span: Span, now: Date): number {
+  const { first, days } = season(span);
+  return Math.max(0, Math.min(days, daysBetween(first, now) + 1));
 }
 
 /**
  * The Days a Contributor may still claim: only the ones that have not revealed.
  * A Day nobody claimed before it revealed stays empty for good.
  */
-export function claimableDays(year: number, now: Date): number[] {
-  const revealed = revealedDayCount(year, now);
+export function claimableDays(span: Span, now: Date): number[] {
+  const revealed = revealedDayCount(span, now);
   return Array.from(
-    { length: daysInCalendar(year) - revealed },
+    { length: daysInCalendar(span) - revealed },
     (_, i) => revealed + 1 + i
   );
 }
@@ -90,8 +123,8 @@ export function claimableDays(year: number, now: Date): number[] {
  * still opening, and a Contributor should still be able to fix a broken link in
  * it.
  */
-export function isArchived(year: number, now: Date): boolean {
-  return now >= dayDate(year, daysInCalendar(year) + 1);
+export function isArchived(span: Span, now: Date): boolean {
+  return now >= dayDate(span, daysInCalendar(span) + 1);
 }
 
 /** How long before Day 1 a Calendar stops dealing Days at random. */
@@ -103,16 +136,16 @@ const EARLIEST_FILL_DAYS_BEFORE = 5;
  * the first door, a random deal could leave Day 1 empty while Day 20 fills; the
  * earliest one keeps the gaps at the end, where the Curator still has time.
  */
-export function fillsEarliest(year: number, now: Date): boolean {
-  return now >= addDays(season(year).first, -EARLIEST_FILL_DAYS_BEFORE);
+export function fillsEarliest(span: Span, now: Date): boolean {
+  return now >= addDays(season(span).first, -EARLIEST_FILL_DAYS_BEFORE);
 }
 
 /** One Submission going from one Day to another. */
 export type DayMove = { from: number; to: number };
 
 /** Days a compaction never moves: the last two doors are the Curator's to keep. */
-function frozenDays(year: number): number[] {
-  const last = daysInCalendar(year);
+function frozenDays(span: Span): number[] {
+  const last = daysInCalendar(span);
   return [last - 1, last];
 }
 
@@ -128,9 +161,9 @@ function frozenDays(year: number): number[] {
 export function compactionMoves(
   claimed: number[],
   claimable: number[],
-  year: number,
+  span: Span,
 ): DayMove[] {
-  const frozen = frozenDays(year);
+  const frozen = frozenDays(span);
   const taken = new Set(claimed);
   const free = claimable.filter((day) => !taken.has(day)).sort((a, b) => a - b);
   const movable = claimable
@@ -177,4 +210,46 @@ export function moveWithShift(
     { from, to },
     { from: to, to: shiftTo },
   ];
+}
+
+/**
+ * Where every Submission goes when a Calendar's start changes from `from` to
+ * `to`: each keeps the date it reveals on. One whose date falls before the new
+ * first Day goes to the closest Day still claimable under the new start, the
+ * earlier one on a tie. Null when that cannot be done: a claimed Day has
+ * already revealed (it stays as it opened), or there is nowhere left to put
+ * someone.
+ */
+export function startChangeMoves(
+  claimed: number[],
+  from: Span,
+  to: Span,
+  now: Date,
+): DayMove[] | null {
+  if (claimed.some((day) => day <= revealedDayCount(from, now))) return null;
+
+  const shift = daysBetween(season(to).first, season(from).first);
+  const claimable = claimableDays(to, now);
+  const placed = new Set<number>();
+  const moves: DayMove[] = [];
+  const outside: number[] = [];
+  for (const day of [...claimed].sort((a, b) => a - b)) {
+    const next = day + shift;
+    if (claimable.includes(next)) {
+      placed.add(next);
+      moves.push({ from: day, to: next });
+    } else {
+      outside.push(day);
+    }
+  }
+  for (const day of outside) {
+    const target = day + shift;
+    const nearest = claimable
+      .filter((candidate) => !placed.has(candidate))
+      .sort((a, b) => Math.abs(a - target) - Math.abs(b - target) || a - b)[0];
+    if (nearest === undefined) return null;
+    placed.add(nearest);
+    moves.push({ from: day, to: nearest });
+  }
+  return moves;
 }

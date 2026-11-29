@@ -68,7 +68,7 @@ export default async function DashboardPage({
         {calendars.length === 0 ? (
           <div className="flex flex-col items-center gap-5 rounded-2xl border border-white/70 bg-white/90 p-10 text-center shadow-[0_12px_40px_rgba(0,0,0,.10)]">
             <div className="grid grid-cols-7 gap-1.5">
-              {Array.from({ length: daysInCalendar(new Date().getFullYear()) }, (_, i) => (
+              {Array.from({ length: daysInCalendar({ year: new Date().getFullYear(), start_mode: 'advent' }) }, (_, i) => (
                 <span
                   key={i}
                   className="size-6 rounded-md border border-dashed border-zinc-900/20 bg-zinc-100/60"
@@ -100,12 +100,12 @@ export default async function DashboardPage({
                         {calendar.name} <span className="text-sm text-zinc-500">{calendar.year}</span>
                       </span>
                       <span className="text-sm text-zinc-500">
-                        {calendar.claimedCount} of {daysInCalendar(calendar.year)} claimed ·{' '}
+                        {calendar.claimedCount} of {daysInCalendar(calendar)} claimed ·{' '}
                         {calendar.is_public ? 'Public' : 'Private'}
                       </span>
                     </div>
                     <div className="w-full max-w-[220px] shrink-0">
-                      <Occupancy total={daysInCalendar(calendar.year)} opened={0} claimed={calendar.claimedCount} />
+                      <Occupancy total={daysInCalendar(calendar)} opened={0} claimed={calendar.claimedCount} />
                     </div>
                   </div>
                   {!calendar.self_filled && calendar.participants.length > 0 && (

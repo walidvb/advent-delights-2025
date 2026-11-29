@@ -8,8 +8,8 @@ detail, no decisions, no schema. If you need the *why* behind a choice, look in
 
 ### Calendar
 
-One community's advent calendar, for one year. It has a name, twenty-six Days
-(twenty-five before 2026), and a Curator. A Calendar belongs to exactly one year; running the same thing
+One community's advent calendar, for one year. It has a name, a Day for every
+date from its Start to the 24th of December, and a Curator. A Calendar belongs to exactly one year; running the same thing
 again next December means creating a new Calendar, not reopening this one.
 
 ### Curator
@@ -43,9 +43,10 @@ the Curator's own ways past it.
 
 ### Day
 
-A position from 1 to 26 within a Calendar. A Day is a slot, not a date: Day 7 is
-the seventh door. From 2026, Day 1 reveals on the 29th of November and Day 26 on
-the 24th of December; before that, Day N revealed on the Nth of December.
+A position within a Calendar, from 1. A Day is a slot, not a date: Day 7 is the
+seventh door, and it reveals on the seventh date from the Calendar's Start. The
+last Day reveals on the 24th of December. Before 2026, every Calendar had
+twenty-five Days and Day N revealed on the Nth of December.
 
 Keep the two senses apart. "Day" always means the position. When the calendar
 date is meant, say so explicitly.
@@ -53,6 +54,15 @@ date is meant, say so explicitly.
 A Day is either claimed (it has a Submission) or empty. An empty Day stays empty
 once it has revealed. Until it reveals, a Curator may move a Submission to
 another Day; whoever already held that Day shifts to the closest one free.
+
+### Start
+
+Where a Calendar's Days begin: on Advent Sunday — the fourth Sunday before
+Christmas, which falls between the 27th of November and the 3rd of December —
+or on the 1st of December. Advent Sunday is the default. The Curator, or an
+Admin, may change it until a claimed Day has revealed; every Submission keeps
+the date it reveals on, so changing the Start renumbers Days rather than
+moving dates.
 
 ### Submission
 

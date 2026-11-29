@@ -36,7 +36,7 @@ export default async function CuratorDayPage({
   if (!Number.isInteger(day) || day < 1) notFound();
 
   const calendar = await getOwnedCalendar(id, curator.id);
-  if (!calendar || day > daysInCalendar(calendar.year)) notFound();
+  if (!calendar || day > daysInCalendar(calendar)) notFound();
   if (calendar.self_filled) {
     return <SelfFilledDay calendarId={id} curatorId={curator.id} submitSlug={calendar.submit_slug} day={day} />;
   }
@@ -147,7 +147,7 @@ async function SelfFilledDay({
     getClaims(calendarId, curatorId),
   ]);
   if (!target || !claims) notFound();
-  const lastDay = daysInCalendar(target.year);
+  const lastDay = daysInCalendar(target.span);
 
   // Simply the following Day, filled or not: its page shows whatever is
   // already there, so walking the Days in order also works for editing.

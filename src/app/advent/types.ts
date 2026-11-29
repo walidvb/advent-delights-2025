@@ -1,3 +1,5 @@
+import type { Span } from './reveal';
+
 import type { MediaRef } from '@cucu/media/core';
 
 export type TrackVariant = 'light' | 'heavy' | 'track';
@@ -9,14 +11,14 @@ export type TrackVariant = 'light' | 'heavy' | 'track';
 export type Mood = 'light' | 'dark';
 
 /**
- * Which Calendar the viewer is looking at: its Slug, the year it belongs to,
- * and its Variants. The Slug keys the browser's record of which Days have been
- * opened; the year decides which Days have revealed; the Variants decide
+ * Which Calendar the viewer is looking at: its Slug, its span, and its
+ * Variants. The Slug keys the browser's record of which Days have been
+ * opened; the span (year and start) decides which Days have revealed; the Variants decide
  * whether there is anything to switch between.
  */
 export interface CalendarIdentity {
   slug: string;
-  year: number;
+  span: Span;
   /** The Calendar's Variants, in order; the first is shown on arrival. */
   variants: TrackVariant[];
 }

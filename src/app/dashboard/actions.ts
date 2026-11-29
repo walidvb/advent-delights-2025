@@ -3,8 +3,14 @@
 import { redirect } from 'next/navigation';
 import { getCurator, setPassword } from '@/lib/auth';
 import { createCalendar, updateCalendar, type ChosenSlug } from '@/lib/calendars';
-import { compactDays, deleteSubmission, moveSubmission, type MoveResult } from '@/lib/curation';
-import { daysInCalendar } from '@/app/advent/reveal';
+import {
+  changeStartMode,
+  compactDays,
+  deleteSubmission,
+  moveSubmission,
+  type MoveResult,
+} from '@/lib/curation';
+import { daysInCalendar, START_MODES, type StartMode } from '@/app/advent/reveal';
 import { resolveTracks } from '@/lib/media';
 import { draftProblem, fillDay, getDayToFill, readDraft, type SubmissionDraft } from '@/lib/submissions';
 
@@ -97,6 +103,20 @@ export async function moveSubmissionAction(
   return moveSubmission(calendarId, curator.id, from, to);
 }
 
+/**
+ * Changes where a Calendar's Days start, from the Curator's settings or the
+ * Admin list, and goes back to whichever one it came from with the outcome.
+ * Ownership — an Admin's included — is checked inside `changeStartMode`.
+ */
+export async function setStartModeAction(calendarId: string, startMode: StartMode, from: 'admin' | 'calendar') {
+  const curator = await getCurator();
+  if (!curator) redirect('/sign-in');
+  const result =
+    startMode in START_MODES ? await changeStartMode(calendarId, curator.id, startMode) : 'not-found';
+  const back = from === 'admin' ? '/admin' : `/dashboard/calendar/${calendarId}`;
+  redirect(`${back}?start=${result}`);
+}
+
 export async function setPasswordAction(formData: FormData) {
   const curator = await getCurator();
   if (!curator) redirect('/sign-in');
@@ -149,7 +169,7 @@ export async function fillDayAction(previous: FillState, formData: FormData): Pr
 
   const next = Number(formData.get('next'));
   redirect(
-    Number.isInteger(next) && next >= 1 && next <= daysInCalendar(target.year)
+    Number.isInteger(next) && next >= 1 && next <= daysInCalendar(target.span)
       ? `/dashboard/calendar/${id}/day/${next}`
       : `/dashboard/calendar/${id}`,
   );

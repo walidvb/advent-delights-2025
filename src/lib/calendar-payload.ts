@@ -1,6 +1,6 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { detectProvider, normalizeUrl, type MediaRef } from '@cucu/media/core';
-import { daysInCalendar } from '@/app/advent/reveal';
+import { daysInCalendar, type StartMode } from '@/app/advent/reveal';
 import { coverPath } from './covers';
 import type { Contributor, Day, TrackVariant } from '@/app/advent/types';
 
@@ -18,6 +18,8 @@ import type { Contributor, Day, TrackVariant } from '@/app/advent/types';
 export type CalendarPayload = {
   slug: string;
   year: number;
+  /** Where its Days start: with `year`, the Calendar's span. */
+  start_mode: StartMode;
   /** Not Public: the page still loads for anyone holding the Slug, but is not indexed. */
   isPublic: boolean;
   /** The Calendar's Variants, in order: two to switch between, or one. */
@@ -67,6 +69,7 @@ function media(row: TrackRow): MediaRef {
 type TrackRow = {
   slug: string;
   year: number;
+  start_mode: StartMode;
   is_public: number;
   self_filled: number;
   day: number | null;
@@ -95,7 +98,7 @@ async function readCalendar(slug: string): Promise<CalendarPayload | null> {
   const { env } = await getCloudflareContext({ async: true });
   const [trackResult, variantResult] = await env.DB.batch([
     env.DB.prepare(
-      `select c.slug, c.year, c.is_public, c.self_filled, s.day, s.credited_to, s.link, s.created_at,
+      `select c.slug, c.year, c.start_mode, c.is_public, c.self_filled, s.day, s.credited_to, s.link, s.created_at,
               t.variant, t.url, t.title, t.artist, t.description, t.buy_link,
               t.cover_key, t.cover_url, t.provider_track_id, t.stream_url
          from calendars c
@@ -121,7 +124,7 @@ async function readCalendar(slug: string): Promise<CalendarPayload | null> {
 
   // Every Day is present, claimed or not: an empty Day holds no Track at all,
   // and the interface renders it as empty rather than leaving a hole.
-  const days: Day[] = Array.from({ length: daysInCalendar(results[0].year) }, (_, i) => ({
+  const days: Day[] = Array.from({ length: daysInCalendar(results[0]) }, (_, i) => ({
     dayIndex: i,
     creditedTo: '',
     contributorLink: '',
@@ -168,6 +171,7 @@ async function readCalendar(slug: string): Promise<CalendarPayload | null> {
   return {
     slug: results[0].slug,
     year: results[0].year,
+    start_mode: results[0].start_mode,
     isPublic: results[0].is_public === 1,
     variants: variantRows.map((row) => row.variant),
     days,
@@ -192,7 +196,7 @@ function edgeCache(): Cache | null {
  * cached under the old shape is never read back as the new one.
  */
 const cacheKey = (slug: string) =>
-  new Request(`https://calendar-payload.invalid/v7/${encodeURIComponent(slug)}`);
+  new Request(`https://calendar-payload.invalid/v8/${encodeURIComponent(slug)}`);
 
 /**
  * The Calendar at `slug`, from the cache when it is there and from the database

@@ -4,6 +4,9 @@ import {
   compactionMoves,
   daysInCalendar,
   moveWithShift,
+  hasChoosableStart,
+  startChangeMoves,
+  type StartMode,
 } from '@/app/advent/reveal';
 import { purgeCalendarPayload } from './calendar-payload';
 import { coverPath } from './covers';
@@ -88,15 +91,15 @@ export async function getClaims(
     .all<{ day: number; credited_to: string }>();
 
   const claimedBy = new Map(results.map((row) => [row.day, row.credited_to]));
-  const claimable = new Set(claimableDays(calendar.year, new Date()));
+  const claimable = new Set(claimableDays(calendar, new Date()));
 
   return {
     claimedCount: claimedBy.size,
     // Newest first already; a Set keeps each name at its latest Submission.
     participants: [...new Set(results.map((row) => row.credited_to))],
-    movableCount: compactionMoves([...claimedBy.keys()], [...claimable], calendar.year)
+    movableCount: compactionMoves([...claimedBy.keys()], [...claimable], calendar)
       .length,
-    days: Array.from({ length: daysInCalendar(calendar.year) }, (_, i) => ({
+    days: Array.from({ length: daysInCalendar(calendar) }, (_, i) => ({
       day: i + 1,
       claimedBy: claimedBy.get(i + 1) ?? null,
       claimable: claimable.has(i + 1),
@@ -235,8 +238,8 @@ export async function compactDays(calendarId: string, curatorId: string): Promis
     .all<{ day: number }>();
   const moves = compactionMoves(
     results.map((row) => row.day),
-    claimableDays(calendar.year, new Date()),
-    calendar.year,
+    claimableDays(calendar, new Date()),
+    calendar,
   );
   if (moves.length === 0) return 0;
 
@@ -285,7 +288,7 @@ export async function moveSubmission(
     .all<{ day: number }>();
   const moves = moveWithShift(
     results.map((row) => row.day),
-    claimableDays(calendar.year, new Date()),
+    claimableDays(calendar, new Date()),
     from,
     to,
   );
@@ -309,4 +312,62 @@ export async function moveSubmission(
 
   await purgeCalendarPayload(calendar.slug);
   return 'moved';
+}
+
+export type StartChangeResult = 'changed' | 'not-found' | 'revealed' | 'conflict';
+
+/**
+ * Changes where a Calendar's Days start — Advent Sunday or the 1st of December
+ * — keeping every Submission on the date it reveals on: each is renumbered,
+ * and one whose date the new start leaves out goes to the closest Day still
+ * free (see `startChangeMoves`). Nobody is told, as with `compactDays`.
+ *
+ * Refused once a claimed Day has revealed: what people have opened stays as
+ * they opened it. Calendars from before 2026 have no choice of start, and are
+ * refused as not found.
+ *
+ * Every Submission is parked on its negative Day first, then put on its new
+ * one, so the unique index on (calendar_id, day) holds at every step. A
+ * Contributor claiming a Day mid-change fails the whole batch.
+ */
+export async function changeStartMode(
+  calendarId: string,
+  curatorId: string,
+  startMode: StartMode,
+): Promise<StartChangeResult> {
+  const calendar = await getOwnedCalendar(calendarId, curatorId);
+  if (!calendar || !hasChoosableStart(calendar)) return 'not-found';
+  if (calendar.start_mode === startMode) return 'changed';
+
+  const database = await db();
+  const { results } = await database
+    .prepare('select day from submissions where calendar_id = ?1')
+    .bind(calendarId)
+    .all<{ day: number }>();
+  const moves = startChangeMoves(
+    results.map((row) => row.day),
+    calendar,
+    { year: calendar.year, start_mode: startMode },
+    new Date(),
+  );
+  if (!moves) return 'revealed';
+
+  const setDay = (current: number, next: number) =>
+    database
+      .prepare('update submissions set day = ?3 where calendar_id = ?1 and day = ?2')
+      .bind(calendarId, current, next);
+  try {
+    await database.batch([
+      ...moves.map(({ from }) => setDay(from, -from)),
+      ...moves.map(({ from, to }) => setDay(-from, to)),
+      database
+        .prepare('update calendars set start_mode = ?2 where id = ?1')
+        .bind(calendarId, startMode),
+    ]);
+  } catch {
+    return 'conflict';
+  }
+
+  await purgeCalendarPayload(calendar.slug);
+  return 'changed';
 }

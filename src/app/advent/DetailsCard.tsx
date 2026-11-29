@@ -138,7 +138,7 @@ function CardContent({
   creditedTo: string;
   dayIndex: number;
 }) {
-  const { year } = useAdventDay();
+  const { span } = useAdventDay();
   const { coverImage, description, artistName, trackName } = track ?? {};
 
   return (
@@ -152,7 +152,7 @@ function CardContent({
       </div>
 
       <div className="py-2 flex w-full items-center justify-start gap-1 text-[16px] font-bold tracking-[-0.64px] text-black">
-        <p>{dayDateLabel(year, dayIndex + 1)}</p>
+        <p>{dayDateLabel(span, dayIndex + 1)}</p>
       </div>
 
       <div className="py-2 flex items-start gap-3">

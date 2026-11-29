@@ -187,7 +187,7 @@ function DealCard({
           ref={howItWorks}
           variants={view.variants}
           totalDays={view.totalDays}
-          lead={gridOffset(view.year)}
+          lead={gridOffset(view)}
           asks={ASKS}
         />
       </div>
@@ -257,7 +257,7 @@ function Wizard({
       <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/70 bg-white/70 px-5 py-3 backdrop-blur">
         <span className="text-sm text-muted-foreground">
           {step <= view.variants.length
-            ? `Your ${view.variants.length === 1 ? 'track' : 'tracks'} will be revealed between ${dayDateLabel(view.year, 1)} and ${dayDateLabel(view.year, view.totalDays)}, you don't know when exactly.`
+            ? `Your ${view.variants.length === 1 ? 'track' : 'tracks'} will be revealed between ${dayDateLabel(view, 1)} and ${dayDateLabel(view, view.totalDays)}, you don't know when exactly.`
             : 'And you'}
         </span>
         <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground">

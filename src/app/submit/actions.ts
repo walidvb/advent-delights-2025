@@ -66,7 +66,7 @@ export async function submitAction(
     draft.email,
     view.calendarName,
     view.variants.length,
-    dayDateLabel(view.year, 1),
+    dayDateLabel(view, 1),
     claimed,
   );
 

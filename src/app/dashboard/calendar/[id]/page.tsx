@@ -8,7 +8,8 @@ import { updateCalendarAction } from '@/app/dashboard/actions';
 import { CopyLink } from '@/app/dashboard/CopyLink';
 import { CompactDays, CompactedNotice } from '@/app/dashboard/CompactDays';
 import { ClaimGrid } from './ClaimGrid';
-import { dayDateLabel } from '@/app/advent/reveal';
+import { StartChangedNotice, StartModeToggle } from '@/app/dashboard/StartModeToggle';
+import { dayDateLabel, isArchived } from '@/app/advent/reveal';
 
 const field =
   'w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus:ring-2 focus:ring-ring';
@@ -23,13 +24,13 @@ export default async function CalendarSettingsPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ compacted?: string }>;
+  searchParams: Promise<{ compacted?: string; start?: string }>;
 }) {
   const curator = await getCurator();
   if (!curator) redirect('/sign-in');
 
   const id = (await params).id;
-  const [calendar, claims, base, { compacted }] = await Promise.all([
+  const [calendar, claims, base, { compacted, start }] = await Promise.all([
     getOwnedCalendar(id, curator.id),
     getClaims(id, curator.id),
     origin(),
@@ -69,6 +70,7 @@ export default async function CalendarSettingsPage({
           </div>
 
           <CompactedNotice compacted={compacted} />
+          <StartChangedNotice start={start} />
 
           {!selfFilled && (
             <CompactDays calendarId={calendar.id} movableCount={claims.movableCount} from="calendar" />
@@ -76,7 +78,7 @@ export default async function CalendarSettingsPage({
 
           <ClaimGrid
             calendarId={calendar.id}
-            year={calendar.year}
+            span={calendar}
             days={claims.days}
             selfFilled={selfFilled}
           />
@@ -88,7 +90,7 @@ export default async function CalendarSettingsPage({
             {selfFilled ? (
               <CopyLink
                 label="Calendar link"
-                hint={`send before ${dayDateLabel(calendar.year, 1)} — nothing opens early`}
+                hint={`send before ${dayDateLabel(calendar, 1)} — nothing opens early`}
                 url={base + calendarPath(calendar.slug)}
               />
             ) : (
@@ -103,7 +105,7 @@ export default async function CalendarSettingsPage({
                 />
                 <CopyLink
                   label="Calendar link"
-                  hint={`send before ${dayDateLabel(calendar.year, 1)} — nothing opens early`}
+                  hint={`send before ${dayDateLabel(calendar, 1)} — nothing opens early`}
                   url={base + calendarPath(calendar.slug)}
                 />
               </>
@@ -131,6 +133,13 @@ export default async function CalendarSettingsPage({
                   ))}
                 </ul>
               )}
+            </div>
+          )}
+
+          {/* Its own card: the switch is a form of its own, and forms can't nest. */}
+          {!isArchived(calendar, new Date()) && (
+            <div className="flex flex-col gap-3 rounded-2xl border border-white/70 bg-white/95 p-5 shadow-[0_1px_2px_rgba(0,0,0,.04),0_8px_24px_rgba(0,0,0,.06)] empty:hidden">
+              <StartModeToggle calendarId={calendar.id} span={calendar} from="calendar" />
             </div>
           )}
 
