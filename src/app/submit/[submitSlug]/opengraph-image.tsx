@@ -101,7 +101,7 @@ export default async function Image({ params }: { params: Promise<{ submitSlug: 
             </div>
           </div>
           <div style={{ fontSize: 18, fontWeight: 300, color: 'rgba(250,250,250,0.8)' }}>
-            {`25 days · ${tracks === 1 ? '1 track' : `${tracks} tracks`} each`}
+            {`${view.totalDays} days · ${tracks === 1 ? '1 track' : `${tracks} tracks`} each`}
           </div>
         </div>
       </div>

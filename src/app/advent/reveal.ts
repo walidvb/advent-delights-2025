@@ -17,9 +17,16 @@ const LONG_SEASON_FROM = 2026;
 const NOVEMBER = 10;
 const DECEMBER = 11;
 
-/** The date Day 1 of a Calendar reveals on. */
-function firstDayDate(year: number): Date {
-  return year >= LONG_SEASON_FROM ? new Date(year, NOVEMBER, 29) : new Date(year, DECEMBER, 1);
+/** When a Calendar's Day 1 reveals, and how many Days it has. */
+function season(year: number): { first: Date; days: number } {
+  return year >= LONG_SEASON_FROM
+    ? { first: new Date(year, NOVEMBER, 29), days: 26 }
+    : { first: new Date(year, DECEMBER, 1), days: 25 };
+}
+
+/** Local midnight `days` dates after `date`'s own. */
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
 /**
@@ -27,13 +34,12 @@ function firstDayDate(year: number): Date {
  * of December — twenty-five, all in December, before 2026.
  */
 export function daysInCalendar(year: number): number {
-  return year >= LONG_SEASON_FROM ? 26 : 25;
+  return season(year).days;
 }
 
 /** The calendar date Day `day` reveals on. */
 export function dayDate(year: number, day: number): Date {
-  const first = firstDayDate(year);
-  return new Date(first.getFullYear(), first.getMonth(), first.getDate() + day - 1);
+  return addDays(season(year).first, day - 1);
 }
 
 /** "November 29", "December 24": the date a Day reveals on, for display. */
@@ -44,7 +50,7 @@ export function dayDateLabel(year: number, day: number): string {
 
 /** Weeks run Monday to Sunday, so Day 1 sits under its own weekday. */
 export function gridOffset(year: number): number {
-  return (firstDayDate(year).getDay() + 6) % 7;
+  return (season(year).first.getDay() + 6) % 7;
 }
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -55,8 +61,8 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
  * are numbered from 1, so the count is also the highest Day that has revealed.
  */
 export function revealedDayCount(year: number, now: Date): number {
-  const first = firstDayDate(year);
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const { first } = season(year);
+  const today = addDays(now, 0);
   // Rounded: a daylight-saving change makes a local day 23 or 25 hours long.
   const elapsed = Math.round((today.getTime() - first.getTime()) / MS_PER_DAY);
   return Math.max(0, Math.min(daysInCalendar(year), elapsed + 1));
@@ -85,8 +91,7 @@ export function claimableDays(year: number, now: Date): number[] {
  * it.
  */
 export function isArchived(year: number, now: Date): boolean {
-  const last = dayDate(year, daysInCalendar(year));
-  return now >= new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
+  return now >= dayDate(year, daysInCalendar(year) + 1);
 }
 
 /** How long before Day 1 a Calendar stops dealing Days at random. */
@@ -99,12 +104,14 @@ const EARLIEST_FILL_DAYS_BEFORE = 5;
  * earliest one keeps the gaps at the end, where the Curator still has time.
  */
 export function fillsEarliest(year: number, now: Date): boolean {
-  const first = firstDayDate(year);
-  return now >= new Date(first.getFullYear(), first.getMonth(), first.getDate() - EARLIEST_FILL_DAYS_BEFORE);
+  return now >= addDays(season(year).first, -EARLIEST_FILL_DAYS_BEFORE);
 }
 
+/** One Submission going from one Day to another. */
+export type DayMove = { from: number; to: number };
+
 /** Days a compaction never moves: the last two doors are the Curator's to keep. */
-export function frozenDays(year: number): number[] {
+function frozenDays(year: number): number[] {
   const last = daysInCalendar(year);
   return [last - 1, last];
 }
@@ -121,15 +128,16 @@ export function frozenDays(year: number): number[] {
 export function compactionMoves(
   claimed: number[],
   claimable: number[],
-  frozen: number[],
-): { from: number; to: number }[] {
+  year: number,
+): DayMove[] {
+  const frozen = frozenDays(year);
   const taken = new Set(claimed);
   const free = claimable.filter((day) => !taken.has(day)).sort((a, b) => a - b);
   const movable = claimable
     .filter((day) => taken.has(day) && !frozen.includes(day))
     .sort((a, b) => b - a);
 
-  const moves: { from: number; to: number }[] = [];
+  const moves: DayMove[] = [];
   for (const from of movable) {
     const to = free[0];
     if (to === undefined || to > from) break;
@@ -148,13 +156,14 @@ export function compactionMoves(
  *
  * Both Days must still be claimable: a Day that has revealed stays as it
  * opened. Null when the move is not allowed; empty when there is nothing to do.
+ * When someone is shifted, theirs is always the second move.
  */
 export function moveWithShift(
   claimed: number[],
   claimable: number[],
   from: number,
   to: number,
-): { from: number; to: number }[] | null {
+): [DayMove] | [DayMove, DayMove] | [] | null {
   const taken = new Set(claimed);
   if (!taken.has(from) || !claimable.includes(from) || !claimable.includes(to)) return null;
   if (from === to) return [];

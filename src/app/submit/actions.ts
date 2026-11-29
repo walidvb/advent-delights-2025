@@ -1,5 +1,6 @@
 'use server';
 
+import { dayDateLabel } from '@/app/advent/reveal';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { headers } from 'next/headers';
 import { calendarPath } from '@/lib/calendars';
@@ -61,7 +62,13 @@ export async function submitAction(
 
   // The Submission is already written and the cache already purged. The receipt
   // comes after, and cannot unmake any of it — see `sendReceipt`.
-  await sendReceipt(draft.email, view.calendarName, view.variants.length, claimed);
+  await sendReceipt(
+    draft.email,
+    view.calendarName,
+    view.variants.length,
+    dayDateLabel(view.year, 1),
+    claimed,
+  );
 
   return { attempt: previous.attempt + 1, claimed };
 }
@@ -83,6 +90,7 @@ async function sendReceipt(
   email: string,
   calendarName: string,
   trackCount: number,
+  firstDay: string,
   claimed: { editPath: string; calendarPath: string },
 ): Promise<void> {
   if (!email) return;
@@ -105,7 +113,7 @@ async function sendReceipt(
           ),
           button(editUrl, 'Edit my submission'),
           linkLine(editUrl),
-          paragraph('The Calendar itself, for December:'),
+          paragraph(`The Calendar itself, opening ${firstDay}:`),
           button(calendarUrl, `Open ${calendarName}`, 'secondary'),
           note('This is the only message we’ll send you.'),
         ],

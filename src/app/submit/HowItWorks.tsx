@@ -5,7 +5,7 @@ import type { Variant } from '@/lib/submissions';
 import styles from './HowItWorks.module.css';
 
 /**
- * The two things a Contributor is signing up for, as "Now" and "December".
+ * The two things a Contributor is signing up for, as "Now" and "Advent".
  *
  * On a loop, focus moves from the asks to the Calendar: each Variant's icon
  * lifts off its ask and drops into a Day, the Days before it reveal in order,
@@ -13,11 +13,10 @@ import styles from './HowItWorks.module.css';
  * is dealt until the Contributor presses Next.
  */
 /**
- * The grid reads as a December month: seven columns, Day 1 in the second
- * (Monday-first, like 1 Dec 2026), only the first rows shown before it fades.
- * Day 10 stands in for "your day".
+ * The grid reads as the Calendar's weeks: seven columns, Monday first, Day 1
+ * under its own weekday (`lead` blanks before it), only the first rows shown
+ * before it fades. Day 10 stands in for "your day".
  */
-const LEAD = 1;
 const YOURS = 10;
 
 /** The loop's length, and where focus leaves "Now" (the CSS module's 47%). */
@@ -37,11 +36,14 @@ export type HowItWorksHandle = {
 export function HowItWorks({
   variants,
   totalDays,
+  lead,
   asks,
   ref,
 }: {
   variants: Variant[];
   totalDays: number;
+  /** Blank cells before Day 1: its weekday, Monday being 0. */
+  lead: number;
   asks: Record<string, { icon: string; ask: string }>;
   ref?: Ref<HowItWorksHandle>;
 }) {
@@ -133,15 +135,17 @@ export function HowItWorks({
 
       <div className={`${styles.december} flex items-center justify-between gap-4 border-t border-zinc-900/10 px-5 py-4`}>
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-[11px] font-semibold uppercase tracking-[.16em] text-zinc-600">December</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[.16em] text-zinc-600">Advent</span>
           <p className="text-lg font-medium leading-tight">Wait until your day</p>
           <p className="text-sm text-zinc-600">Your {variants.length === 1 ? 'track' : 'tracks'} will be revealed for all to listen.</p>
         </div>
         <div aria-hidden className={styles.grid}>
-          <i className={styles.blank} />
+          {Array.from({ length: lead }, (_, i) => (
+            <i key={`blank-${i}`} className={styles.blank} />
+          ))}
           {Array.from({ length: totalDays }, (_, i) => {
             const day = i + 1;
-            const row = Math.floor((LEAD + i) / 7);
+            const row = Math.floor((lead + i) / 7);
             const fade = row >= 2 ? (row === 2 ? styles.fade : styles.faint) : '';
             if (day === YOURS) return <i key={day} data-yours className={styles.yours} />;
             return (

@@ -67,8 +67,8 @@ export default async function DashboardPage({
 
         {calendars.length === 0 ? (
           <div className="flex flex-col items-center gap-5 rounded-2xl border border-white/70 bg-white/90 p-10 text-center shadow-[0_12px_40px_rgba(0,0,0,.10)]">
-            <div className="grid grid-cols-5 gap-1.5">
-              {Array.from({ length: 25 }, (_, i) => (
+            <div className="grid grid-cols-7 gap-1.5">
+              {Array.from({ length: daysInCalendar(new Date().getFullYear()) }, (_, i) => (
                 <span
                   key={i}
                   className="size-6 rounded-md border border-dashed border-zinc-900/20 bg-zinc-100/60"
@@ -76,7 +76,7 @@ export default async function DashboardPage({
               ))}
             </div>
             <div className="flex flex-col gap-2">
-              <h2 className="font-title text-2xl font-light">Twenty-five empty days</h2>
+              <h2 className="font-title text-2xl font-light">Twenty-six empty days</h2>
               <p className="max-w-sm text-sm text-zinc-600">
                 Name a calendar, send the submit link to your group chat, and watch the days get
                 taken. You won&apos;t see what anyone picks — that&apos;s the whole idea.

@@ -38,7 +38,7 @@ export interface Track {
 }
 
 /**
- * A position from 1 to 25 in the Calendar, holding one Track per Variant.
+ * A position in the Calendar, from 1 (26 Days from 2026, 25 before), holding one Track per Variant.
  *
  * Tracks are keyed by Variant rather than kept in prefixed fields, so a
  * consumer reads `day.tracks[variant]` instead of branching field by field.

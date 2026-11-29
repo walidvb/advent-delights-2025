@@ -4,7 +4,7 @@ import { refreshStream } from '@/lib/media';
 
 /**
  * A fresh stream for a Bandcamp Track whose stored one stopped playing, or null
- * when there is none to be had right now. `day` is the Day's position, 1 to 25.
+ * when there is none to be had right now. `day` is the Day's position, from 1.
  */
 export async function refreshStreamAction(
   slug: string,

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { CopyLink } from '@/app/dashboard/CopyLink';
 import { HowItWorks, type HowItWorksHandle } from '../HowItWorks';
+import { dayDateLabel, gridOffset } from '@/app/advent/reveal';
 import { Occupancy } from '../Occupancy';
 import { ContributorFields, TrackFields, button, keptKeyFor } from '../SubmissionFields';
 import { submitAction, type SubmitState } from '../actions';
@@ -182,7 +183,13 @@ function DealCard({
           height={160}
           className="hidden shrink-0 animate-[spin_12s_linear_infinite] drop-shadow-xl motion-reduce:animate-none sm:block"
         />
-        <HowItWorks ref={howItWorks} variants={view.variants} totalDays={view.totalDays} asks={ASKS} />
+        <HowItWorks
+          ref={howItWorks}
+          variants={view.variants}
+          totalDays={view.totalDays}
+          lead={gridOffset(view.year)}
+          asks={ASKS}
+        />
       </div>
       <button
         type="button"
@@ -250,7 +257,7 @@ function Wizard({
       <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/70 bg-white/70 px-5 py-3 backdrop-blur">
         <span className="text-sm text-muted-foreground">
           {step <= view.variants.length
-            ? `Your ${view.variants.length === 1 ? 'track' : 'tracks'} will be revealed in December, you don't know when exactly.`
+            ? `Your ${view.variants.length === 1 ? 'track' : 'tracks'} will be revealed between ${dayDateLabel(view.year, 1)} and ${dayDateLabel(view.year, view.totalDays)}, you don't know when exactly.`
             : 'And you'}
         </span>
         <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground">

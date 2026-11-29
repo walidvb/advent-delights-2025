@@ -3,7 +3,6 @@ import {
   claimableDays,
   compactionMoves,
   daysInCalendar,
-  frozenDays,
   moveWithShift,
 } from '@/app/advent/reveal';
 import { purgeCalendarPayload } from './calendar-payload';
@@ -95,7 +94,7 @@ export async function getClaims(
     claimedCount: claimedBy.size,
     // Newest first already; a Set keeps each name at its latest Submission.
     participants: [...new Set(results.map((row) => row.credited_to))],
-    movableCount: compactionMoves([...claimedBy.keys()], [...claimable], frozenDays(calendar.year))
+    movableCount: compactionMoves([...claimedBy.keys()], [...claimable], calendar.year)
       .length,
     days: Array.from({ length: daysInCalendar(calendar.year) }, (_, i) => ({
       day: i + 1,
@@ -237,7 +236,7 @@ export async function compactDays(calendarId: string, curatorId: string): Promis
   const moves = compactionMoves(
     results.map((row) => row.day),
     claimableDays(calendar.year, new Date()),
-    frozenDays(calendar.year),
+    calendar.year,
   );
   if (moves.length === 0) return 0;
 
@@ -297,7 +296,7 @@ export async function moveSubmission(
     database
       .prepare('update submissions set day = ?3 where calendar_id = ?1 and day = ?2')
       .bind(calendarId, current, next);
-  const shifted = moves[1];
+  const [, shifted] = moves;
   try {
     await database.batch(
       shifted

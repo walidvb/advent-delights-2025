@@ -6,10 +6,10 @@ const img = `${SITE_URL}/og-image.png`;
 
 export const metadata: Metadata = {
   title: 'Advent Delights',
-  description: '25 days, 25 selectors, and 2 moods!',
+  description: '26 days, 26 selectors, and 2 moods!',
   openGraph: {
     title: 'Advent Delights',
-    description: '25 days, 25 selectors, and 2 moods!',
+    description: '26 days, 26 selectors, and 2 moods!',
     url: SITE_URL,
     siteName: 'Advent Delights',
     images: [
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Advent Delights',
-    description: '25 days, 25 selectors, and 2 moods!',
+    description: '26 days, 26 selectors, and 2 moods!',
     images: [img],
   },
   metadataBase: new URL(SITE_URL),

@@ -9,12 +9,15 @@ interface AboutSidebarProps {
   onClose: () => void;
   /** Null on a Self-filled Calendar: no Contributors section at all. */
   contributors: Contributor[] | null;
+  /** How many Days this Calendar has. */
+  dayCount: number;
 }
 
 export function AboutSidebar({
   isOpen,
   onClose,
   contributors,
+  dayCount,
 }: AboutSidebarProps) {
   return (
     <AnimatePresence>
@@ -47,8 +50,8 @@ export function AboutSidebar({
               Welcome to the <em>Advent Delights</em> musical calendar. Discover
               every day one track to sooth your mind and one to make you move
               your body. In the spirit of giving and receiving, we hope that all
-              our friends may delight their following 25 days with the power of
-              music.
+              our friends may delight their following {dayCount} days with the
+              power of music.
               <br />
               Yes, we know, other advent calendars only have 24 days. This is
               why this one is better!

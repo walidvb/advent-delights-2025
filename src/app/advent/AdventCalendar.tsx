@@ -210,6 +210,7 @@ export function AdventCalendar({ year, days, contributors }: AdventCalendarProps
         isOpen={isAboutOpen}
         onClose={() => setIsAboutOpen(false)}
         contributors={contributors}
+        dayCount={days.length}
       />
     </div>
   );

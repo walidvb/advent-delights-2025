@@ -147,7 +147,7 @@ async function SelfFilledDay({
     getClaims(calendarId, curatorId),
   ]);
   if (!target || !claims) notFound();
-  const lastDay = claims.days.length;
+  const lastDay = daysInCalendar(target.year);
 
   // Simply the following Day, filled or not: its page shows whatever is
   // already there, so walking the Days in order also works for editing.

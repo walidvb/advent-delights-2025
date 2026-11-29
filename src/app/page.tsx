@@ -67,10 +67,10 @@ export default function Home() {
               body,
             )}
           >
-            <span className="hidden lg:inline">Twenty-five days. </span>Each day belongs to one
+            <span className="hidden lg:inline">Twenty-six days. </span>Each day belongs to one
             person, and they leave two tracks behind it
             <span className="hidden lg:inline"> — one to soothe your mind, one to get schwifty</span>
-            . Nobody sees a thing until December opens it.
+            . Nobody sees a thing until its day opens it.
           </p>
         </div>
 
@@ -105,7 +105,7 @@ export default function Home() {
             {[
               ['01', 'Start a calendar and name it.'],
               ['02', 'Send the submit link to your people.'],
-              ['03', 'December opens one day at a time.'],
+              ['03', 'From November 29, one day opens at a time.'],
             ].map(([n, copy]) => (
               <div key={n} className="flex max-w-[150px] flex-col gap-1.5">
                 <span className={cn('font-mono text-[11px]', faint)}>{n}</span>

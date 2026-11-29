@@ -1,7 +1,7 @@
 /**
- * A grid of dots standing in for the 25 Days of a Calendar — how full it is,
+ * A grid of dots standing in for the Days of a Calendar — how full it is,
  * never which Days are which. `opened` Days come first (they always are: Days
- * reveal in order from the 1st), then Days claimed but not yet revealed, then
+ * reveal in order from Day 1), then Days claimed but not yet revealed, then
  * whatever is still free. This is a texture, not a map: nothing here can be
  * clicked, and nothing here names a Day.
  */

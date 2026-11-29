@@ -8,6 +8,7 @@ import { updateCalendarAction } from '@/app/dashboard/actions';
 import { CopyLink } from '@/app/dashboard/CopyLink';
 import { CompactDays, CompactedNotice } from '@/app/dashboard/CompactDays';
 import { ClaimGrid } from './ClaimGrid';
+import { dayDateLabel } from '@/app/advent/reveal';
 
 const field =
   'w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus:ring-2 focus:ring-ring';
@@ -87,7 +88,7 @@ export default async function CalendarSettingsPage({
             {selfFilled ? (
               <CopyLink
                 label="Calendar link"
-                hint="send in December — nothing opens early"
+                hint={`send before ${dayDateLabel(calendar.year, 1)} — nothing opens early`}
                 url={base + calendarPath(calendar.slug)}
               />
             ) : (
@@ -102,7 +103,7 @@ export default async function CalendarSettingsPage({
                 />
                 <CopyLink
                   label="Calendar link"
-                  hint="send in December — nothing opens early"
+                  hint={`send before ${dayDateLabel(calendar.year, 1)} — nothing opens early`}
                   url={base + calendarPath(calendar.slug)}
                 />
               </>

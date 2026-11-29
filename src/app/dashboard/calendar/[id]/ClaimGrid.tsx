@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useOptimistic, useState, useTransition } from 'react';
-import type { CuratedDay } from '@/lib/curation';
-import { dayDateLabel, gridOffset, moveWithShift } from '@/app/advent/reveal';
+import type { CuratedDay, MoveResult } from '@/lib/curation';
+import { dayDateLabel, gridOffset, moveWithShift, type DayMove } from '@/app/advent/reveal';
 import { moveSubmissionAction } from '@/app/dashboard/actions';
 
 /**
@@ -188,14 +188,14 @@ export function ClaimGrid({
   );
 }
 
-const MOVE_PROBLEMS: Record<Exclude<Awaited<ReturnType<typeof moveSubmissionAction>>, 'moved'>, string> = {
+const MOVE_PROBLEMS: Record<Exclude<MoveResult, 'moved'>, string> = {
   'not-found': 'This Calendar is not one you curate.',
   'not-allowed': 'That day has already opened, so it stays as it is.',
   conflict: 'Someone claimed a day while that was moving, so nothing moved. Try again.',
 };
 
 /** The grid as it will be once the server has made the same move. */
-function applyMove(days: CuratedDay[], { from, to }: { from: number; to: number }): CuratedDay[] {
+function applyMove(days: CuratedDay[], { from, to }: DayMove): CuratedDay[] {
   const moves = moveWithShift(
     days.filter((day) => day.claimedBy).map((day) => day.day),
     days.filter((day) => day.claimable).map((day) => day.day),
