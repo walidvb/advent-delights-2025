@@ -114,6 +114,18 @@ export function claimableDays(span: Span, now: Date): number[] {
 }
 
 /**
+ * The Days a Curator may still move a Submission to or from: every Day that has
+ * not revealed, and today's Day as well — the Curator can still put something
+ * behind the door that opened this morning, or take it back out. Days before
+ * today stay as they opened. None once the Calendar is an Archive.
+ */
+export function movableDays(span: Span, now: Date): number[] {
+  if (isArchived(span, now)) return [];
+  const first = Math.max(1, revealedDayCount(span, now));
+  return Array.from({ length: daysInCalendar(span) - first + 1 }, (_, i) => first + i);
+}
+
+/**
  * Whether a Calendar has become an Archive: its last Day's date is over, so every Day is
  * open, nothing more can be added, and nothing already there can be changed.
  *
@@ -183,27 +195,27 @@ export function compactionMoves(
 /**
  * The moves that put the Submission on Day `from` onto Day `to`. If `to` is
  * already claimed, whoever is there is shifted to the closest Day still
- * available — free and claimable once `from` has been vacated, so `from` itself
+ * available — free and movable once `from` has been vacated, so `from` itself
  * when nothing is nearer. A tie goes to the earlier Day, keeping the free ones
  * towards the end.
  *
- * Both Days must still be claimable: a Day that has revealed stays as it
- * opened. Null when the move is not allowed; empty when there is nothing to do.
+ * Both Days must be in `movable` (see `movableDays`): a Day before today stays
+ * as it opened. Null when the move is not allowed; empty when there is nothing to do.
  * When someone is shifted, theirs is always the second move.
  */
 export function moveWithShift(
   claimed: number[],
-  claimable: number[],
+  movable: number[],
   from: number,
   to: number,
 ): [DayMove] | [DayMove, DayMove] | [] | null {
   const taken = new Set(claimed);
-  if (!taken.has(from) || !claimable.includes(from) || !claimable.includes(to)) return null;
+  if (!taken.has(from) || !movable.includes(from) || !movable.includes(to)) return null;
   if (from === to) return [];
   if (!taken.has(to)) return [{ from, to }];
 
   taken.delete(from);
-  const shiftTo = claimable
+  const shiftTo = movable
     .filter((day) => day !== to && !taken.has(day))
     .sort((a, b) => Math.abs(a - to) - Math.abs(b - to) || a - b)[0];
   return [

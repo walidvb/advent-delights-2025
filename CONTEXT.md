@@ -52,8 +52,8 @@ Keep the two senses apart. "Day" always means the position. When the calendar
 date is meant, say so explicitly.
 
 A Day is either claimed (it has a Submission) or empty. An empty Day stays empty
-once it has revealed. Until it reveals, a Curator may move a Submission to
-another Day; whoever already held that Day shifts to the closest one free.
+once it has revealed. A Curator may move a Submission between Days that reveal
+today or later; whoever already held the target shifts to the closest one free.
 
 ### Start
 

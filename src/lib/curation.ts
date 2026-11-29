@@ -3,6 +3,7 @@ import {
   claimableDays,
   compactionMoves,
   daysInCalendar,
+  movableDays,
   moveWithShift,
   hasChoosableStart,
   startChangeMoves,
@@ -30,7 +31,13 @@ import { getOwnedCalendar } from './calendars';
  */
 
 /** One Day of the Curator's grid. No Track content, by construction. */
-export type CuratedDay = { day: number; claimedBy: string | null; claimable: boolean };
+export type CuratedDay = {
+  day: number;
+  claimedBy: string | null;
+  claimable: boolean;
+  /** The Curator may move a Submission to or from it: see `movableDays`. */
+  movable: boolean;
+};
 
 /**
  * The claim state of a whole Calendar: the grid, how many Days are in, and who
@@ -92,6 +99,7 @@ export async function getClaims(
 
   const claimedBy = new Map(results.map((row) => [row.day, row.credited_to]));
   const claimable = new Set(claimableDays(calendar, new Date()));
+  const movable = new Set(movableDays(calendar, new Date()));
 
   return {
     claimedCount: claimedBy.size,
@@ -103,6 +111,7 @@ export async function getClaims(
       day: i + 1,
       claimedBy: claimedBy.get(i + 1) ?? null,
       claimable: claimable.has(i + 1),
+      movable: movable.has(i + 1),
     })),
   };
 }
@@ -262,7 +271,7 @@ export type MoveResult = 'moved' | 'not-found' | 'not-allowed' | 'conflict';
 /**
  * Moves the Submission on Day `from` to Day `to`. Whoever already held `to` is
  * shifted to the closest Day still available — see `moveWithShift`. Both Days
- * must not have revealed yet.
+ * must be today's or later (`movableDays`).
  *
  * Nobody is told, for the same reason as `compactDays`: a Contributor never
  * sees their Day, so a move before it reveals changes nothing they could see.
@@ -288,7 +297,7 @@ export async function moveSubmission(
     .all<{ day: number }>();
   const moves = moveWithShift(
     results.map((row) => row.day),
-    claimableDays(calendar, new Date()),
+    movableDays(calendar, new Date()),
     from,
     to,
   );

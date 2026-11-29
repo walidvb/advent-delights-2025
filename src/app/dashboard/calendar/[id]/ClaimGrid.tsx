@@ -99,20 +99,24 @@ export function ClaimGrid({
               ? 'filled'
               : day.claimable
                 ? '+ fill'
-                : 'empty'
+                : day.movable
+                  ? 'today'
+                  : 'empty'
             : claimed
               ? showNames
                 ? day.claimedBy
                 : 'claimed'
               : day.claimable
                 ? 'free'
-                : 'unclaimed';
+                : day.movable
+                  ? 'today'
+                  : 'unclaimed';
           const linked = claimed || (selfFilled && day.claimable);
-          const draggable = claimed && day.claimable;
-          const dropTarget = dragged !== null && day.claimable && dragged !== day.day;
+          const draggable = claimed && day.movable;
+          const dropTarget = dragged !== null && day.movable && dragged !== day.day;
           const tone = claimed
             ? 'border border-white/70 bg-white/90 shadow-[0_1px_2px_rgba(0,0,0,.04)]'
-            : day.claimable
+            : day.movable
               ? 'border border-dashed border-zinc-900/25 bg-white/45'
               : 'border border-zinc-900/10 bg-zinc-900/25 text-white/70';
 
@@ -190,7 +194,7 @@ export function ClaimGrid({
 
 const MOVE_PROBLEMS: Record<Exclude<MoveResult, 'moved'>, string> = {
   'not-found': 'This Calendar is not one you curate.',
-  'not-allowed': 'That day has already opened, so it stays as it is.',
+  'not-allowed': 'That day opened before today, so it stays as it is.',
   conflict: 'Someone claimed a day while that was moving, so nothing moved. Try again.',
 };
 
@@ -198,7 +202,7 @@ const MOVE_PROBLEMS: Record<Exclude<MoveResult, 'moved'>, string> = {
 function applyMove(days: CuratedDay[], { from, to }: DayMove): CuratedDay[] {
   const moves = moveWithShift(
     days.filter((day) => day.claimedBy).map((day) => day.day),
-    days.filter((day) => day.claimable).map((day) => day.day),
+    days.filter((day) => day.movable).map((day) => day.day),
     from,
     to,
   );
