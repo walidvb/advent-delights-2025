@@ -6,16 +6,16 @@ import { X } from 'lucide-react';
 import { Day, Track } from './types';
 import { useAdventDay } from './AdventDayContext';
 import { dayDateLabel } from './reveal';
+import { instagramUrl } from '@/lib/instagram';
 
 interface DetailsCardProps {
   day: Day | null;
   position: { x: number; y: number };
   isPlaying: boolean;
   onPlay: () => void;
+  /** The hero's Day whose note is open in the sheet, on a phone. */
   mobileDay: Day | null;
   onCloseMobile: () => void;
-  onMobilePlay: () => void;
-  isMobilePlaying: boolean;
 }
 
 export function DetailsCard({
@@ -25,8 +25,6 @@ export function DetailsCard({
   onPlay,
   mobileDay,
   onCloseMobile,
-  onMobilePlay,
-  isMobilePlaying,
 }: DetailsCardProps) {
   const { variant } = useAdventDay();
 
@@ -83,48 +81,90 @@ export function DetailsCard({
         )}
       </AnimatePresence>
 
-      {/* Mobile fullscreen card */}
+      {/* Mobile sheet: the note behind the hero's i */}
       <AnimatePresence>
         {mobileDay && (
-          <motion.div
-            initial={{ opacity: 0, y: '100%' }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: '100%' }}
-            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-            className="fixed inset-0 z-30 overflow-y-auto bg-[rgba(251,251,251,0.95)] backdrop-blur-[25px] md:hidden"
-          >
-            <button
+          <>
+            <motion.div
+              key="scrim"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
               onClick={onCloseMobile}
-              className="absolute top-4 right-4 z-10 p-2 rounded-full bg-black/10 text-black"
+              className="fixed inset-0 z-30 bg-black/30 md:hidden"
+            />
+            <motion.div
+              key="sheet"
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+              className="fixed inset-x-0 bottom-0 z-30 max-h-[75vh] overflow-y-auto rounded-t-2xl bg-[rgba(251,251,251,0.97)] px-6 pb-10 pt-6 text-black backdrop-blur-[25px] md:hidden"
             >
-              <X className="w-6 h-6" />
-            </button>
-            <div className="p-6 pb-32">
-              <CardContent
-                track={mobileDay.tracks[variant]}
-                creditedTo={mobileDay.creditedTo}
-                dayIndex={mobileDay.dayIndex}
-              />
               <button
-                onClick={onMobilePlay}
-                className="mt-6 w-full flex items-center justify-center gap-2 rounded-full bg-zinc-900 py-3 text-white font-medium"
+                onClick={onCloseMobile}
+                aria-label="Close"
+                className="absolute right-4 top-3 rounded-full bg-black/10 p-1.5"
               >
-                {isMobilePlaying ? (
-                  <>
-                    <PauseIcon className="h-5 w-5" />
-                    Pause
-                  </>
-                ) : (
-                  <>
-                    <PlayIcon className="h-5 w-5" />
-                    Play
-                  </>
-                )}
+                <X className="h-5 w-5" />
               </button>
-            </div>
-          </motion.div>
+              <SheetContent day={mobileDay} track={mobileDay.tracks[variant]} />
+            </motion.div>
+          </>
         )}
       </AnimatePresence>
+    </>
+  );
+}
+
+function SheetContent({ day, track }: { day: Day; track: Track | undefined }) {
+  if (!track) return null;
+  const contributorHref =
+    day.contributorLink ||
+    (day.contributorInstagram ? instagramUrl(day.contributorInstagram) : '');
+  return (
+    <>
+      <h3 className="pr-8 text-2xl font-bold leading-tight tracking-tight">
+        {track.trackName}
+      </h3>
+      <p className="mb-4 font-medium">by {track.artistName}</p>
+      {track.description && (
+        <p className="mb-6 whitespace-pre-line leading-relaxed">{track.description}</p>
+      )}
+      <div className="flex flex-wrap items-center gap-3 text-sm font-medium">
+        {track.buyLink && (
+          <a
+            href={track.buyLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 rounded-full border border-black/15 px-4 py-2 text-teal-700"
+          >
+            <img
+              src="/bandcamp-button-circle-line-green/bandcamp-button-circle-line-green-128.png"
+              alt=""
+              className="h-4 w-4"
+            />
+            Buy track
+          </a>
+        )}
+        {/* Empty on a Self-filled Calendar, which credits nobody. */}
+        {day.creditedTo &&
+          (contributorHref ? (
+            <a
+              href={contributorHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-full border border-black/15 px-4 py-2"
+            >
+              from {day.creditedTo}
+              {day.contributorInstagram && !day.contributorLink && (
+                <span className="text-zinc-500"> @{day.contributorInstagram}</span>
+              )}
+            </a>
+          ) : (
+            <span className="px-1 py-2">from {day.creditedTo}</span>
+          ))}
+      </div>
     </>
   );
 }
@@ -177,21 +217,5 @@ function CardContent({
         </p>
       )}
     </>
-  );
-}
-
-function PlayIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M8 5v14l11-7z" />
-    </svg>
-  );
-}
-
-function PauseIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
-    </svg>
   );
 }

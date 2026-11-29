@@ -10,6 +10,7 @@ interface CalendarGridProps {
   days: Day[];
   revealedIndices: Set<number>;
   playingIndex: number | null;
+  selectedIndex: number;
   onReveal: (index: number) => void;
   onPlay: (index: number) => void;
   onHover: (day: Day | null, event: React.MouseEvent | null) => void;
@@ -22,6 +23,7 @@ export function CalendarGrid({
   days,
   revealedIndices,
   playingIndex,
+  selectedIndex,
   onReveal,
   onPlay,
   onHover,
@@ -40,6 +42,7 @@ export function CalendarGrid({
             day={day}
             isRevealed={revealedIndices.has(day.dayIndex)}
             isPlaying={playingIndex === day.dayIndex}
+            isSelected={selectedIndex === day.dayIndex}
             onReveal={() => onReveal(day.dayIndex)}
             onPlay={() => onPlay(day.dayIndex)}
             onHover={onHover}

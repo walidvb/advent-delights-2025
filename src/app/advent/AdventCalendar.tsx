@@ -7,6 +7,7 @@ import { CalendarGrid } from './CalendarGrid';
 import { DetailsCard } from './DetailsCard';
 import { Player } from './Player';
 import { AboutSidebar } from './AboutSidebar';
+import { MobileHero } from './MobileHero';
 import { Day, Contributor } from './types';
 import { useAdventDay } from './AdventDayContext';
 import type { Span } from './reveal';
@@ -21,6 +22,8 @@ interface AdventCalendarProps {
 
 export function AdventCalendar({ span, days, contributors }: AdventCalendarProps) {
   const {
+    currentDayIndex,
+    variant,
     openedIndices,
     addOpenedIndex,
     mood,
@@ -32,7 +35,12 @@ export function AdventCalendar({ span, days, contributors }: AdventCalendarProps
   const [hoveredDay, setHoveredDay] = useState<Day | null>(null);
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
   const [isAboutOpen, setIsAboutOpen] = useState(false);
-  const [mobileSelectedDay, setMobileSelectedDay] = useState<Day | null>(null);
+  // The Day shown large above the grid on a phone: today's, on arrival, or
+  // Day 1 before anything has revealed.
+  const [selectedIndex, setSelectedIndex] = useState(() =>
+    Math.min(Math.max(currentDayIndex, 0), days.length - 1)
+  );
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
 
   const openedSet = useMemo(() => new Set(openedIndices), [openedIndices]);
 
@@ -134,18 +142,26 @@ export function AdventCalendar({ span, days, contributors }: AdventCalendarProps
   );
 
   const handleMobileSelect = useCallback((day: Day) => {
-    setMobileSelectedDay(day);
+    setSelectedIndex(day.dayIndex);
   }, []);
 
-  const handleCloseMobileDetails = useCallback(() => {
-    setMobileSelectedDay(null);
-  }, []);
+  // A swipe on the hero steps to the neighbouring Day, as far as today.
+  const handleStep = useCallback(
+    (direction: -1 | 1) => {
+      setSelectedIndex((index) =>
+        Math.min(Math.max(index + direction, 0), Math.max(currentDayIndex, 0))
+      );
+    },
+    [currentDayIndex]
+  );
 
-  const handleMobilePlay = useCallback(() => {
-    if (mobileSelectedDay) {
-      handlePlay(mobileSelectedDay.dayIndex);
-    }
-  }, [mobileSelectedDay, handlePlay]);
+  const selectedDay = days.find((d) => d.dayIndex === selectedIndex) ?? null;
+
+  // Opening a door plays what is behind it, if anything is.
+  const handleHeroOpen = useCallback(() => {
+    handleReveal(selectedIndex);
+    if (selectedDay?.tracks[variant]) handlePlay(selectedIndex);
+  }, [selectedIndex, selectedDay, variant, handleReveal, handlePlay]);
 
   const handleDetailsPlay = useCallback(() => {
     if (hoveredDay) {
@@ -176,11 +192,23 @@ export function AdventCalendar({ span, days, contributors }: AdventCalendarProps
         />
       </AnimatePresence>
       <Header onAboutClick={() => setIsAboutOpen(true)} />
+      {selectedDay && (
+        <MobileHero
+          day={selectedDay}
+          isRevealed={openedSet.has(selectedDay.dayIndex)}
+          isPlaying={isPlaying && playingIndex === selectedDay.dayIndex}
+          onOpen={handleHeroOpen}
+          onPlay={() => handlePlay(selectedDay.dayIndex)}
+          onInfo={() => setIsInfoOpen(true)}
+          onStep={handleStep}
+        />
+      )}
       <CalendarGrid
         span={span}
         days={days}
         revealedIndices={openedSet}
         playingIndex={playingIndex}
+        selectedIndex={selectedIndex}
         onReveal={handleReveal}
         onPlay={handlePlay}
         onHover={handleHover}
@@ -194,12 +222,8 @@ export function AdventCalendar({ span, days, contributors }: AdventCalendarProps
         position={mousePosition}
         isPlaying={isPlaying && hoveredDay?.dayIndex === playingIndex}
         onPlay={handleDetailsPlay}
-        mobileDay={mobileSelectedDay}
-        onCloseMobile={handleCloseMobileDetails}
-        onMobilePlay={handleMobilePlay}
-        isMobilePlaying={
-          isPlaying && mobileSelectedDay?.dayIndex === playingIndex
-        }
+        mobileDay={isInfoOpen ? selectedDay : null}
+        onCloseMobile={() => setIsInfoOpen(false)}
       />
       <Player
         day={currentDay}

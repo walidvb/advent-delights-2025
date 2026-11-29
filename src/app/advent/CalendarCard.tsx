@@ -12,6 +12,8 @@ interface CalendarCardProps {
   day: Day;
   isRevealed: boolean;
   isPlaying: boolean;
+  /** Shown large in the hero above the grid, on a phone. */
+  isSelected: boolean;
   onReveal: () => void;
   onPlay: () => void;
   onHover: (day: Day | null, event: React.MouseEvent | null) => void;
@@ -64,6 +66,7 @@ export function CalendarCard({
   day,
   isRevealed,
   isPlaying,
+  isSelected,
   onReveal,
   onPlay,
   onHover,
@@ -128,6 +131,11 @@ export function CalendarCard({
 
   const handleClick = () => {
     if (isInactive) return;
+    // On a phone the grid pages the hero above it; the door opens there.
+    if (isMobile) {
+      onMobileSelect();
+      return;
+    }
     if (isUnrevealed) {
       setIsRevealing(true);
       setTimeout(() => {
@@ -135,11 +143,7 @@ export function CalendarCard({
         setIsRevealing(false);
       }, 600);
     }
-    if (isMobile && isRevealed) {
-      onMobileSelect();
-    } else {
-      onPlay();
-    }
+    onPlay();
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -239,6 +243,9 @@ export function CalendarCard({
           'bg-zinc-100/25 backdrop-blur-2xl': isInactive && mood === 'light',
           'bg-zinc-900/25 backdrop-blur-2xl': isInactive && mood !== 'light',
           'cursor-pointer': !isInactive,
+          'max-md:ring-2 max-md:ring-offset-1 max-md:ring-offset-transparent': isSelected,
+          'max-md:ring-zinc-900': isSelected && mood === 'light',
+          'max-md:ring-zinc-100': isSelected && mood !== 'light',
         }
       )}
       // Pivoting low and dying out, like a box nudged on a table: a quick
@@ -397,7 +404,7 @@ export function CalendarCard({
       {!isInactive && isRevealed && (
         <button
           onClick={handlePlayClick}
-          className="absolute bottom-2 left-2 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-zinc-900 shadow-md transition-transform hover:scale-110"
+          className="absolute bottom-2 left-2 hidden md:flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-zinc-900 shadow-md transition-transform hover:scale-110"
         >
           {isPlaying ? (
             <PauseIcon className="h-4 w-4" />
