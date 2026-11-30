@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Info } from 'lucide-react';
 import { useAdventDay } from './AdventDayContext';
@@ -48,21 +48,47 @@ export function MobileHero({
 
   // A horizontal swipe steps through the Days; vertical stays the page's scroll.
   const swipeStart = useRef<number | null>(null);
+  // The tap that ends a swipe must not also open the door being left.
+  const didSwipe = useRef(false);
+  const handlePointerDown = (event: React.PointerEvent) => {
+    swipeStart.current = event.clientX;
+    didSwipe.current = false;
+  };
   const handlePointerUp = (event: React.PointerEvent) => {
     if (swipeStart.current === null) return;
     const distance = event.clientX - swipeStart.current;
     swipeStart.current = null;
-    if (distance < -SWIPE_DISTANCE) onStep(1);
-    else if (distance > SWIPE_DISTANCE) onStep(-1);
+    if (Math.abs(distance) <= SWIPE_DISTANCE) return;
+    didSwipe.current = true;
+    onStep(distance < 0 ? 1 : -1);
+  };
+  const handleClickCapture = (event: React.MouseEvent) => {
+    if (!didSwipe.current) return;
+    didSwipe.current = false;
+    event.stopPropagation();
+    event.preventDefault();
   };
 
+  // A tap lower down in the grid swaps this Day: bring it back into view.
+  const heroRef = useRef<HTMLDivElement>(null);
+  const shownIndex = useRef(day.dayIndex);
+  useEffect(() => {
+    if (shownIndex.current === day.dayIndex) return;
+    shownIndex.current = day.dayIndex;
+    const hero = heroRef.current;
+    if (hero && hero.getBoundingClientRect().top < 0) {
+      hero.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    }
+  }, [day.dayIndex, reduceMotion]);
+
   return (
-    <div className="px-2 pb-2 md:hidden">
+    <div ref={heroRef} className="scroll-mt-2 px-2 pb-2 md:hidden">
       <motion.div
         className="relative aspect-square w-full overflow-hidden rounded-xl bg-zinc-900/25 backdrop-blur-2xl"
-        onPointerDown={(event) => (swipeStart.current = event.clientX)}
+        onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
         onPointerCancel={() => (swipeStart.current = null)}
+        onClickCapture={handleClickCapture}
         style={{ originY: 0.85, touchAction: 'pan-y' }}
         animate={
           isSealed && !reduceMotion
