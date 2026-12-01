@@ -4,11 +4,12 @@ import { notFound, redirect } from 'next/navigation';
 import { getCurator } from '@/lib/auth';
 import { calendarPath, getOwnedCalendar, submitPath } from '@/lib/calendars';
 import { getClaims } from '@/lib/curation';
-import { updateCalendarAction } from '@/app/dashboard/actions';
 import { CopyLink } from '@/app/dashboard/CopyLink';
 import { LogoField } from '@/app/dashboard/LogoField';
 import { CompactDays, CompactedNotice } from '@/app/dashboard/CompactDays';
 import { ClaimGrid } from './ClaimGrid';
+import { SettingsForm } from './SettingsForm';
+import { SelfFilledToggle } from '@/app/dashboard/SelfFilledToggle';
 import { StartChangedNotice, StartModeToggle } from '@/app/dashboard/StartModeToggle';
 import { dayDateLabel, isArchived } from '@/app/advent/reveal';
 
@@ -87,55 +88,13 @@ export default async function CalendarSettingsPage({
 
         <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-4 rounded-2xl border border-white/70 bg-white/95 p-5 shadow-[0_1px_2px_rgba(0,0,0,.04),0_8px_24px_rgba(0,0,0,.06)]">
-            {/* A self-filled Calendar has nobody to send a Submit link to. */}
-            {selfFilled ? (
-              <CopyLink
-                label="Calendar link"
-                hint={`send before ${dayDateLabel(calendar, 1)} — nothing opens early`}
-                url={base + calendarPath(calendar.slug)}
-              />
-            ) : (
-              <>
-                <span className="font-mono text-[11px] uppercase tracking-wide text-zinc-400">
-                  Two links, two jobs
-                </span>
-                <CopyLink
-                  label="Submit link"
-                  hint="send this now — how people claim a day"
-                  url={base + submitPath(calendar.submit_slug)}
-                />
-                <CopyLink
-                  label="Calendar link"
-                  hint={`send before ${dayDateLabel(calendar, 1)} — nothing opens early`}
-                  url={base + calendarPath(calendar.slug)}
-                />
-              </>
-            )}
+            <CopyLink
+              label="Calendar link"
+              hint={`send before ${dayDateLabel(calendar, 1)} — nothing opens early`}
+              url={base + calendarPath(calendar.slug)}
+              openable
+            />
           </div>
-
-          {/* Who joined, not which Day is theirs: listed newest first, so the
-              Curator knows who to remind without the grid's names switched on. */}
-          {!selfFilled && (
-            <div className="flex flex-col gap-3 rounded-2xl border border-white/70 bg-white/95 p-5 shadow-[0_1px_2px_rgba(0,0,0,.04),0_8px_24px_rgba(0,0,0,.06)]">
-              <span className="font-mono text-[11px] uppercase tracking-wide text-zinc-400">
-                Participants · {participants.length}
-              </span>
-              {participants.length === 0 ? (
-                <p className="text-sm text-zinc-500">Nobody has claimed a day yet.</p>
-              ) : (
-                <ul className="flex flex-wrap gap-1.5">
-                  {participants.map((name) => (
-                    <li
-                      key={name}
-                      className="rounded-full border border-zinc-900/10 bg-zinc-50 px-2.5 py-1 text-sm text-zinc-700"
-                    >
-                      {name}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
 
           {/* Its own card: the switch is a form of its own, and forms can't nest. */}
           {!isArchived(calendar, new Date()) && (
@@ -144,8 +103,46 @@ export default async function CalendarSettingsPage({
             </div>
           )}
 
-          <form
-            action={updateCalendarAction}
+          <div className="flex flex-col gap-3 rounded-2xl border border-white/70 bg-white/95 p-5 shadow-[0_1px_2px_rgba(0,0,0,.04),0_8px_24px_rgba(0,0,0,.06)]">
+            {/* The Submit link and who joined only matter when friends fill it:
+                a self-filled Calendar has nobody to send the link to. */}
+            <SelfFilledToggle
+              calendarId={calendar.id}
+              selfFilled={selfFilled}
+              friends={
+                <>
+                  <CopyLink
+                    label="Submit link"
+                    hint="send this now — how people claim a day"
+                    url={base + submitPath(calendar.submit_slug)}
+                  />
+                  {/* Who joined, not which Day is theirs: listed newest first, so the
+                      Curator knows who to remind without the grid's names switched on. */}
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      Participants · {participants.length}
+                    </span>
+                    {participants.length === 0 ? (
+                      <p className="text-sm text-zinc-500">Nobody has claimed a day yet.</p>
+                    ) : (
+                      <ul className="flex flex-wrap gap-1.5">
+                        {participants.map((name) => (
+                          <li
+                            key={name}
+                            className="rounded-full border border-zinc-900/10 bg-zinc-50 px-2.5 py-1 text-sm text-zinc-700"
+                          >
+                            {name}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </>
+              }
+            />
+          </div>
+
+          <SettingsForm
             className="flex flex-col gap-4 rounded-2xl border border-white/70 bg-white/95 p-5 shadow-[0_1px_2px_rgba(0,0,0,.04),0_8px_24px_rgba(0,0,0,.06)]"
           >
             <span className="font-mono text-[11px] uppercase tracking-wide text-zinc-400">Settings</span>
@@ -192,27 +189,7 @@ export default async function CalendarSettingsPage({
               can still open it.
             </p>
 
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                name="self_filled"
-                defaultChecked={selfFilled}
-                className="size-4"
-              />
-              I&apos;ll fill every day myself
-            </label>
-            <p className="-mt-2 text-xs text-zinc-400">
-              Click a day in the grid to fill it in, and you&apos;ll see everything behind each door
-              — the surprise is off for you.
-            </p>
-
-            <button
-              type="submit"
-              className="self-start rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-medium text-zinc-50 hover:opacity-90"
-            >
-              Save changes
-            </button>
-          </form>
+          </SettingsForm>
         </div>
       </div>
     </main>

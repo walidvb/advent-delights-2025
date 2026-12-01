@@ -1,9 +1,16 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { getCurator, setPassword } from '@/lib/auth';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import { createCalendar, getOwnedCalendar, updateCalendar, type ChosenSlug } from '@/lib/calendars';
+import {
+  createCalendar,
+  getOwnedCalendar,
+  setOwnSelfFilled,
+  updateCalendar,
+  type ChosenSlug,
+} from '@/lib/calendars';
 import { COVER_TYPES, coverProblem } from '@/lib/covers';
 import {
   changeStartMode,
@@ -39,12 +46,16 @@ function dashboardWithSlugNotice(chosen: ChosenSlug) {
   return chosen.taken ? `/dashboard?taken=${encodeURIComponent(chosen.slug)}` : '/dashboard';
 }
 
+/** How many times Settings has been saved on this page — the button's cue to say so. */
+export type SettingsState = { saves: number };
+
 /**
- * Ownership is checked inside `updateCalendar`, which writes nothing for a
- * Calendar belonging to somebody else — a forged id in this form gets the same
- * answer as a mistyped one.
+ * Saves Settings and stays on the page: the button says it saved rather than
+ * the page navigating away. Ownership is checked inside `updateCalendar`, which
+ * writes nothing for a Calendar belonging to somebody else — a forged id in
+ * this form gets the same answer as a mistyped one.
  */
-export async function updateCalendarAction(formData: FormData) {
+export async function updateCalendarAction(state: SettingsState, formData: FormData): Promise<SettingsState> {
   const curator = await getCurator();
   if (!curator) redirect('/sign-in');
 
@@ -53,11 +64,22 @@ export async function updateCalendarAction(formData: FormData) {
     name: String(formData.get('name') ?? ''),
     description: String(formData.get('description') ?? ''),
     isPublic: formData.get('is_public') === 'on',
-    selfFilled: formData.get('self_filled') === 'on',
     logoKey: String(formData.get('logo_key') ?? ''),
   });
 
-  redirect('/dashboard');
+  revalidatePath(`/dashboard/calendar/${id}`);
+  return { saves: state.saves + 1 };
+}
+
+/**
+ * Switches who fills the Calendar, staying on the page: the switch slides its
+ * own content in and out. Ownership is checked inside `setOwnSelfFilled`.
+ */
+export async function setSelfFilledAction(calendarId: string, selfFilled: boolean) {
+  const curator = await getCurator();
+  if (!curator) redirect('/sign-in');
+  await setOwnSelfFilled(calendarId, curator.id, selfFilled);
+  revalidatePath(`/dashboard/calendar/${calendarId}`);
 }
 
 /**

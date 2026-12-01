@@ -25,7 +25,7 @@ export type Calendar = {
   slug: string;
   submit_slug: string;
   is_public: number;
-  /** The Curator fills every Day themselves — see `fillDay`. Set by an Admin only. */
+  /** The Curator fills every Day themselves — see `fillDay`. Switched by `setOwnSelfFilled`. */
   self_filled: number;
   /** The uploaded logo's object key, empty for none: the header shows the name instead. */
   logo_key: string;
@@ -292,7 +292,6 @@ export async function updateCalendar(
     name: string;
     description: string;
     isPublic: boolean;
-    selfFilled: boolean;
     logoKey: string;
   },
 ): Promise<void> {
@@ -302,7 +301,7 @@ export async function updateCalendar(
   await (await db())
     .prepare(
       // Ownership was settled by `getOwnedCalendar` above, Admins included.
-      `update calendars set name = ?2, description = ?3, is_public = ?4, self_filled = ?5, logo_key = ?6
+      `update calendars set name = ?2, description = ?3, is_public = ?4, logo_key = ?5
          where id = ?1`,
     )
     .bind(
@@ -310,7 +309,6 @@ export async function updateCalendar(
       fields.name.trim() || existing.name,
       fields.description.trim(),
       fields.isPublic ? 1 : 0,
-      fields.selfFilled ? 1 : 0,
       // Only a key `uploadLogoAction` could have made, so a forged field can't
       // point the header at somebody else's upload. Anything else keeps the logo.
       fields.logoKey === '' || LOGO_KEY.test(fields.logoKey) ? fields.logoKey : existing.logo_key,
@@ -319,4 +317,17 @@ export async function updateCalendar(
 
   // The Calendar has been written to, so its cached payload is stale.
   await purgeCalendarPayload(existing.slug);
+}
+
+/**
+ * Switches who fills a Calendar the Curator owns: themselves (Self-filled) or
+ * Contributors through the Submit slug. Nothing is written when it is not
+ * theirs. No payload purge: the flag changes nothing a viewer sees.
+ */
+export async function setOwnSelfFilled(id: string, curatorId: string, selfFilled: boolean): Promise<void> {
+  if (!(await getOwnedCalendar(id, curatorId))) return;
+  await (await db())
+    .prepare('update calendars set self_filled = ?2 where id = ?1')
+    .bind(id, selfFilled ? 1 : 0)
+    .run();
 }
