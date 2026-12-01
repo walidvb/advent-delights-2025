@@ -275,45 +275,34 @@ export async function getOwnedCalendar(id: string, curatorId: string) {
 }
 
 /**
- * Saves the editable fields of a Calendar the Curator owns. The Slug is put
- * through the same derivation and the same collision handling as at creation,
- * so an edited Slug is readable too and an already-taken one gets a suffix.
- * An emptied Slug falls back to the (possibly new) name.
+ * Saves the editable fields of a Calendar the Curator owns. The Slug is not
+ * one of them: it is fixed at creation, so links already sent keep working.
  *
- * Returns the Slug it settled on, or null when the Calendar is not theirs — in
- * which case nothing is written.
+ * Nothing is written when the Calendar is not theirs.
  */
 export async function updateCalendar(
   id: string,
   curatorId: string,
-  fields: { name: string; description: string; slug: string; isPublic: boolean },
-): Promise<ChosenSlug | null> {
+  fields: { name: string; description: string; isPublic: boolean; selfFilled: boolean },
+): Promise<void> {
   const existing = await getOwnedCalendar(id, curatorId);
-  if (!existing) return null;
-
-  const name = fields.name.trim() || existing.name;
-  const slug = await freeSlug(slugify(fields.slug.trim() || name), id);
+  if (!existing) return;
 
   await (await db())
     .prepare(
       // Ownership was settled by `getOwnedCalendar` above, Admins included.
-      // Not `self_filled`: chosen at creation; after that only an Admin changes it, from `/admin`.
-      `update calendars set name = ?2, description = ?3, slug = ?4, is_public = ?5
+      `update calendars set name = ?2, description = ?3, is_public = ?4, self_filled = ?5
          where id = ?1`,
     )
     .bind(
       id,
-      name,
+      fields.name.trim() || existing.name,
       fields.description.trim(),
-      slug.slug,
       fields.isPublic ? 1 : 0,
+      fields.selfFilled ? 1 : 0,
     )
     .run();
 
-  // The Calendar has been written to, so its cached payload is stale. Both
-  // Slugs are purged because an edited Slug leaves the old one cached.
+  // The Calendar has been written to, so its cached payload is stale.
   await purgeCalendarPayload(existing.slug);
-  if (slug.slug !== existing.slug) await purgeCalendarPayload(slug.slug);
-
-  return slug;
 }

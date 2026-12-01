@@ -30,7 +30,8 @@ A Calendar whose Curator fills every Day themselves rather than sending round a
 Submit slug. The Curator picks the Day for each Submission instead of being
 dealt one, and sees what is behind every door — including any a Contributor
 filled before the Calendar became self-filled. The Curator chooses it when
-creating the Calendar (off by default); after that, only an Admin changes it.
+creating the Calendar (off by default) and may switch it in Settings; an Admin
+can too, from the Admin list.
 
 ### Admin
 
@@ -105,8 +106,8 @@ time, switching between them; with one, there is nothing to switch.
 
 ### Slug
 
-A Calendar's readable address, derived from its name and adjustable by the
-Curator. Being readable, it is also guessable — a Slug is a name, not a secret.
+A Calendar's readable address, derived from its name when the Calendar is
+created and fixed after, so links already sent keep working. Being readable, it is also guessable — a Slug is a name, not a secret.
 
 ### Submit slug
 

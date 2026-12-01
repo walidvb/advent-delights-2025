@@ -47,14 +47,14 @@ export async function updateCalendarAction(formData: FormData) {
   if (!curator) redirect('/sign-in');
 
   const id = String(formData.get('id') ?? '');
-  const result = await updateCalendar(id, curator.id, {
+  await updateCalendar(id, curator.id, {
     name: String(formData.get('name') ?? ''),
     description: String(formData.get('description') ?? ''),
-    slug: String(formData.get('slug') ?? ''),
     isPublic: formData.get('is_public') === 'on',
+    selfFilled: formData.get('self_filled') === 'on',
   });
 
-  redirect(result ? dashboardWithSlugNotice(result) : '/dashboard');
+  redirect('/dashboard');
 }
 
 /**

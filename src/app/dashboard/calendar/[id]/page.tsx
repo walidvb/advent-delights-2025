@@ -166,12 +166,10 @@ export default async function CalendarSettingsPage({
               className={field}
             />
 
-            <label htmlFor="slug" className="text-sm">
-              Address
-            </label>
-            <input id="slug" name="slug" defaultValue={calendar.slug} className={`${field} font-mono text-sm`} />
+            <span className="text-sm">Address</span>
+            <p className={`${field} -mt-2 bg-zinc-50 font-mono text-sm text-zinc-500`}>/calendar/{calendar.slug}</p>
             <p className="-mt-2 text-xs text-zinc-400">
-              Changing this breaks links you&apos;ve already sent.
+              Fixed once the Calendar is created, so links you&apos;ve sent keep working.
             </p>
 
             <label className="flex items-center gap-2 text-sm">
@@ -188,9 +186,6 @@ export default async function CalendarSettingsPage({
               can still open it.
             </p>
 
-            {/* Chosen at creation; after that Admin-only, from /admin. Curators may
-                get the switch back here later — saving Settings doesn't touch the
-                flag, so this needs wiring into updateCalendar again if it does.
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -204,7 +199,6 @@ export default async function CalendarSettingsPage({
               Click a day in the grid to fill it in, and you&apos;ll see everything behind each door
               — the surprise is off for you.
             </p>
-            */}
 
             <button
               type="submit"
