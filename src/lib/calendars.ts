@@ -27,6 +27,8 @@ export type Calendar = {
   is_public: number;
   /** The Curator fills every Day themselves — see `fillDay`. Set by an Admin only. */
   self_filled: number;
+  /** The uploaded logo's object key, empty for none: the header shows the name instead. */
+  logo_key: string;
 };
 
 /** A Calendar plus how many Days have a Submission, for the list's dot-grid. */
@@ -52,6 +54,9 @@ const VARIANTS: Record<CalendarShape, { variant: string; label: string }[]> = {
   ],
   one: [{ variant: 'track', label: 'Track' }],
 };
+
+/** The shape of a key `uploadLogoAction` hands out. */
+export const LOGO_KEY = /^logos\/[0-9a-f]{32}\.(jpg|png|webp)$/;
 
 /** Longest a derived Slug gets before a numeric suffix is even considered. */
 const MAX_SLUG_LENGTH = 60;
@@ -210,7 +215,7 @@ export async function listCalendars(curatorId: string): Promise<CalendarWithCoun
   const { results } = await (await db())
     .prepare(
       `select c.id, c.name, c.description, c.year, c.start_mode, c.slug, c.submit_slug, c.is_public, c.self_filled,
-              count(s.id) as claimedCount
+              c.logo_key, count(s.id) as claimedCount
          from calendars c
          left join submissions s on s.calendar_id = c.id
         where c.curator_id = ?1
@@ -265,7 +270,7 @@ export async function listCalendars(curatorId: string): Promise<CalendarWithCoun
 export async function getOwnedCalendar(id: string, curatorId: string) {
   return await (await db())
     .prepare(
-      `select id, name, description, year, start_mode, slug, submit_slug, is_public, self_filled
+      `select id, name, description, year, start_mode, slug, submit_slug, is_public, self_filled, logo_key
          from calendars
         where id = ?1
           and (curator_id = ?2 or exists (select 1 from curators where id = ?2 and admin = 1))`,
@@ -283,7 +288,13 @@ export async function getOwnedCalendar(id: string, curatorId: string) {
 export async function updateCalendar(
   id: string,
   curatorId: string,
-  fields: { name: string; description: string; isPublic: boolean; selfFilled: boolean },
+  fields: {
+    name: string;
+    description: string;
+    isPublic: boolean;
+    selfFilled: boolean;
+    logoKey: string;
+  },
 ): Promise<void> {
   const existing = await getOwnedCalendar(id, curatorId);
   if (!existing) return;
@@ -291,7 +302,7 @@ export async function updateCalendar(
   await (await db())
     .prepare(
       // Ownership was settled by `getOwnedCalendar` above, Admins included.
-      `update calendars set name = ?2, description = ?3, is_public = ?4, self_filled = ?5
+      `update calendars set name = ?2, description = ?3, is_public = ?4, self_filled = ?5, logo_key = ?6
          where id = ?1`,
     )
     .bind(
@@ -300,6 +311,9 @@ export async function updateCalendar(
       fields.description.trim(),
       fields.isPublic ? 1 : 0,
       fields.selfFilled ? 1 : 0,
+      // Only a key `uploadLogoAction` could have made, so a forged field can't
+      // point the header at somebody else's upload. Anything else keeps the logo.
+      fields.logoKey === '' || LOGO_KEY.test(fields.logoKey) ? fields.logoKey : existing.logo_key,
     )
     .run();
 

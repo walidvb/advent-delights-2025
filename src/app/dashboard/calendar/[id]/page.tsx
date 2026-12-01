@@ -6,6 +6,7 @@ import { calendarPath, getOwnedCalendar, submitPath } from '@/lib/calendars';
 import { getClaims } from '@/lib/curation';
 import { updateCalendarAction } from '@/app/dashboard/actions';
 import { CopyLink } from '@/app/dashboard/CopyLink';
+import { LogoField } from '@/app/dashboard/LogoField';
 import { CompactDays, CompactedNotice } from '@/app/dashboard/CompactDays';
 import { ClaimGrid } from './ClaimGrid';
 import { StartChangedNotice, StartModeToggle } from '@/app/dashboard/StartModeToggle';
@@ -165,6 +166,11 @@ export default async function CalendarSettingsPage({
               defaultValue={calendar.description}
               className={field}
             />
+            <p className="-mt-2 text-xs text-zinc-400">
+              Opens from the calendar&apos;s name in its header.
+            </p>
+
+            <LogoField calendarId={calendar.id} initialKey={calendar.logo_key} />
 
             <span className="text-sm">Address</span>
             <p className={`${field} -mt-2 bg-zinc-50 font-mono text-sm text-zinc-500`}>/calendar/{calendar.slug}</p>

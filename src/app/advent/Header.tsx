@@ -1,75 +1,128 @@
 'use client';
 
 import Link from 'next/link';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { VariantSwitch } from './VariantSwitch';
 import { useAdventDay } from './AdventDayContext';
+import { CalendarAbout, CandyCaneCursor } from './CalendarAbout';
+import { cn } from '@/lib/utils';
 
-interface HeaderProps {
-  onAboutClick: () => void;
+/** Red and white stripes showing through the letters, with a dark cartoon outline. */
+const candyCaneText: CSSProperties = {
+  backgroundImage: 'repeating-linear-gradient(-45deg, #e0313b 0 4.5px, #fffaf3 4.5px 9px)',
+  backgroundSize: '12.728px 12.728px',
+  WebkitBackgroundClip: 'text',
+  backgroundClip: 'text',
+  color: 'transparent',
+  WebkitTextStroke: '0.75px #3a1414',
+  filter: 'drop-shadow(0 2px 0 rgba(58, 20, 20, 0.35))',
+};
+
+/** What the header says about the Calendar itself. */
+export interface CalendarIdentityCopy {
+  name: string;
+  description: string;
+  /** The Curator's logo, shown in place of the name; null for none. */
+  logoUrl: string | null;
 }
 
-function AboutIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 17 16"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M8.3899 13.8503C7.66233 13.8503 6.95592 13.7063 6.29181 13.4236C5.6497 13.1503 5.07356 12.7594 4.57863 12.2613C4.08371 11.7631 3.69456 11.1833 3.42384 10.5369C3.14296 9.86763 3 9.15745 3 8.42513C3 7.6928 3.14298 6.98177 3.42384 6.31332C3.69541 5.66701 4.08373 5.08711 4.57863 4.58895C5.07356 4.09079 5.64967 3.6991 6.29181 3.42661C6.95676 3.1439 7.66233 3 8.3899 3C9.11747 3 9.82388 3.14391 10.488 3.42661C11.1301 3.69995 11.7062 4.09081 12.2012 4.58895C12.6961 5.08709 13.0852 5.66699 13.356 6.31332C13.6368 6.98262 13.7798 7.6928 13.7798 8.42513C13.7798 9.15745 13.6368 9.86848 13.356 10.5369C13.0844 11.1832 12.6961 11.7631 12.2012 12.2613C11.7062 12.7595 11.1301 13.1512 10.488 13.4236C9.82388 13.7064 9.11747 13.8503 8.3899 13.8503ZM8.3899 3.50845C5.69784 3.50845 3.50673 5.71388 3.50673 8.42354C3.50673 11.1332 5.69784 13.3386 8.3899 13.3386C11.082 13.3386 13.2731 11.1332 13.2731 8.42354C13.2739 5.71388 11.0837 3.50845 8.3899 3.50845Z"
-        fill="currentColor"
-      />
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M7.94875 6.21672C7.81597 6.164 7.74189 6.03381 7.78414 5.92739L7.92343 5.57654C7.96568 5.47013 8.10888 5.42619 8.24166 5.4789C8.37444 5.53161 8.44852 5.66181 8.40627 5.76823L8.26698 6.11908C8.22448 6.22614 8.08153 6.26943 7.94875 6.21672Z"
-        fill="currentColor"
-      />
-      <path
-        d="M7.56983 7C6.48985 9.56245 6.76001 12.9791 9.99988 9.56245"
-        stroke="currentColor"
-        strokeWidth="0.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
+/**
+ * The Calendar on the left (its logo or its name, opening its description),
+ * the Variant switch in the middle, the platform on the right. On a phone the
+ * switch drops to its own row under the other two.
+ */
+export function Header({ identity }: { identity: CalendarIdentityCopy }) {
+  const { mood, variants } = useAdventDay();
+  const reduceMotion = useReducedMotion();
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [hovering, setHovering] = useState<{ x: number; y: number } | null>(null);
+  const ink = mood === 'light' ? 'text-zinc-900' : 'text-white';
+  const scriptShadow = { textShadow: '0px .5px 0px currentColor, 0.5px 0px 0px currentColor' };
+  const cell = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLSpanElement>(null);
 
-export function Header({ onAboutClick }: HeaderProps) {
-  const { mood } = useAdventDay();
+  // The name shrinks to fit its column rather than running under the switch:
+  // measured at its full size, scaled down by however much it overflows. A
+  // name so long it would drop below 14px is cut off with an ellipsis instead.
+  useLayoutEffect(() => {
+    const box = cell.current;
+    const text = nameRef.current;
+    if (!box || !text) return;
+    const fit = () => {
+      text.style.fontSize = '';
+      const full = parseFloat(getComputedStyle(text).fontSize);
+      const overflow = text.scrollWidth / box.clientWidth;
+      if (overflow > 1) text.style.fontSize = `${Math.max(14, Math.floor(full / overflow))}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(box);
+    // The width changes once the web font has loaded.
+    document.fonts?.ready.then(fit);
+    return () => observer.disconnect();
+  }, [identity.name]);
 
   return (
-    <header className="flex flex-col md:grid grid-cols-3 md:items-center justify-between px-6 py-4 md:py-8 gap-8">
-      <h1
-        className={`text-5xl md:text-6xl font-light italic font-title select-none ${
-          mood === 'light' ? 'text-zinc-900' : 'text-white'
-        }`}
+    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-6 py-4 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:py-8">
+      <div ref={cell} className="min-w-0">
+      <button
+        type="button"
+        onClick={() => setAboutOpen(true)}
+        onPointerEnter={(e) => e.pointerType === 'mouse' && setHovering({ x: e.clientX, y: e.clientY })}
+        onPointerLeave={() => setHovering(null)}
+        aria-label={`About ${identity.name}`}
+        className={cn(
+          'block max-w-full text-left [@media(pointer:fine)]:cursor-none',
+          ink,
+        )}
+      >
+        {identity.logoUrl ? (
+          // A Curator's upload, served from our own `/cover/` route.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={identity.logoUrl}
+            alt={identity.name}
+            className="max-h-14 max-w-full object-contain md:max-h-20"
+          />
+        ) : (
+          <motion.span
+            ref={nameRef}
+            className="block truncate py-1 text-2xl leading-tight font-black md:text-4xl"
+            style={candyCaneText}
+            // The stripes creep sideways, one stripe pair per loop.
+            animate={reduceMotion ? undefined : { backgroundPosition: ['0px 0px', '12.728px 0px'] }}
+            transition={{ duration: 6, ease: 'linear', repeat: Infinity }}
+          >
+            {identity.name}
+          </motion.span>
+        )}
+      </button>
+      </div>
+
+      {variants.length > 1 && (
+        <div className="col-span-2 row-start-2 justify-self-center md:col-span-1 md:col-start-2 md:row-start-1">
+          <VariantSwitch />
+        </div>
+      )}
+
+      <Link
+        href="/"
+        className={cn(
+          'justify-self-end font-title text-2xl font-light italic whitespace-nowrap select-none md:col-start-3 md:text-3xl',
+          ink,
+        )}
+        style={scriptShadow}
         onDoubleClick={() => {
           localStorage.clear();
           window.location.reload();
         }}
-        style={{
-          textShadow: '0px .5px 0px currentColor, 0.5px 0px 0px currentColor',
-        }}
       >
-        <Link href="/">Advent Delights</Link>
-      </h1>
+        Advent Delights
+      </Link>
 
-      <VariantSwitch />
-
-      <button
-        onClick={onAboutClick}
-        className={`text-sm font-medium transition-colors mr-4 cursor-pointer absolute top-6 right-4 md:static  justify-self-end ${
-          mood === 'light'
-            ? 'text-zinc-600 hover:text-zinc-900'
-            : 'text-zinc-400 hover:text-white'
-        }`}
-      >
-        <AboutIcon className="w-8 h-8" />
-      </button>
+      {hovering && !aboutOpen && <CandyCaneCursor start={hovering} />}
+      <CalendarAbout identity={identity} isOpen={aboutOpen} onClose={() => setAboutOpen(false)} />
     </header>
   );
 }

@@ -140,3 +140,36 @@
     @apply bg-background text-foreground;
   }
 }
+
+/*
+ * The candy-cane cursor over a Calendar's name: a gentle sway from the crook,
+ * stripes creeping along the cane, and the peppermint dot turning slowly.
+ * Still for anyone who has asked for less motion.
+ */
+@keyframes candy-cane-sway {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+@keyframes candy-cane-stripes {
+  to { stroke-dashoffset: -15; }
+}
+@keyframes candy-cane-mint {
+  to { transform: rotate(360deg); }
+}
+.candy-cane-cursor {
+  transform-origin: 7px 14px;
+  animation: candy-cane-sway 2.4s ease-in-out infinite;
+}
+.candy-cane-stripes {
+  animation: candy-cane-stripes 1.6s linear infinite;
+}
+.candy-cane-mint {
+  animation: candy-cane-mint 6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .candy-cane-cursor,
+  .candy-cane-stripes,
+  .candy-cane-mint {
+    animation: none;
+  }
+}

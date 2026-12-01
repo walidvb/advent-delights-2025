@@ -37,7 +37,12 @@ export default async function CalendarPage({
 
   return (
     <AdventDayProvider calendar={{ slug: calendar.slug, span, variants: calendar.variants }}>
-      <AdventCalendar span={span} days={calendar.days} contributors={calendar.contributors} />
+      <AdventCalendar
+        span={span}
+        days={calendar.days}
+        contributors={calendar.contributors}
+        identity={{ name: calendar.name, description: calendar.description, logoUrl: calendar.logoUrl }}
+      />
     </AdventDayProvider>
   );
 }

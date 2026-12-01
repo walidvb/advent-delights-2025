@@ -2,11 +2,10 @@
 
 import { useState, useCallback, useMemo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Header } from './Header';
+import { Header, type CalendarIdentityCopy } from './Header';
 import { CalendarGrid } from './CalendarGrid';
 import { DetailsCard } from './DetailsCard';
 import { Player } from './Player';
-import { AboutSidebar } from './AboutSidebar';
 import { MobileHero } from './MobileHero';
 import { Day, Contributor } from './types';
 import { useAdventDay } from './AdventDayContext';
@@ -18,9 +17,11 @@ interface AdventCalendarProps {
   days: Day[];
   /** Null on a Self-filled Calendar, which credits nobody. */
   contributors: Contributor[] | null;
+  /** The Calendar's name, description and logo, for the header. */
+  identity: CalendarIdentityCopy;
 }
 
-export function AdventCalendar({ span, days, contributors }: AdventCalendarProps) {
+export function AdventCalendar({ span, days, contributors, identity }: AdventCalendarProps) {
   const {
     currentDayIndex,
     variant,
@@ -34,7 +35,6 @@ export function AdventCalendar({ span, days, contributors }: AdventCalendarProps
   const [isPlaying, setIsPlaying] = useState(false);
   const [hoveredDay, setHoveredDay] = useState<Day | null>(null);
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
-  const [isAboutOpen, setIsAboutOpen] = useState(false);
   // The Day shown large above the grid on a phone: today's, on arrival, or
   // Day 1 before anything has revealed.
   const [selectedIndex, setSelectedIndex] = useState(() =>
@@ -191,7 +191,7 @@ export function AdventCalendar({ span, days, contributors }: AdventCalendarProps
           }}
         />
       </AnimatePresence>
-      <Header onAboutClick={() => setIsAboutOpen(true)} />
+      <Header identity={identity} />
       {selectedDay && (
         <MobileHero
           day={selectedDay}
@@ -231,12 +231,6 @@ export function AdventCalendar({ span, days, contributors }: AdventCalendarProps
         onPlayPause={handlePlayPause}
         onNext={handleNext}
         onPrevious={handlePrevious}
-      />
-      <AboutSidebar
-        isOpen={isAboutOpen}
-        onClose={() => setIsAboutOpen(false)}
-        contributors={contributors}
-        dayCount={days.length}
       />
     </div>
   );

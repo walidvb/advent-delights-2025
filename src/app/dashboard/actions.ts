@@ -2,7 +2,9 @@
 
 import { redirect } from 'next/navigation';
 import { getCurator, setPassword } from '@/lib/auth';
-import { createCalendar, updateCalendar, type ChosenSlug } from '@/lib/calendars';
+import { getCloudflareContext } from '@opennextjs/cloudflare';
+import { createCalendar, getOwnedCalendar, updateCalendar, type ChosenSlug } from '@/lib/calendars';
+import { COVER_TYPES, coverProblem } from '@/lib/covers';
 import {
   changeStartMode,
   compactDays,
@@ -52,9 +54,38 @@ export async function updateCalendarAction(formData: FormData) {
     description: String(formData.get('description') ?? ''),
     isPublic: formData.get('is_public') === 'on',
     selfFilled: formData.get('self_filled') === 'on',
+    logoKey: String(formData.get('logo_key') ?? ''),
   });
 
   redirect('/dashboard');
+}
+
+/**
+ * Stores a Calendar's logo and answers with its object key, which the Settings
+ * form carries as a hidden field until it is saved — the same shape as a
+ * Contributor's cover upload, and checked the same way: the browser has
+ * already shrunk it, the Worker only re-checks type and size. The caller must
+ * own the Calendar (or be an Admin), or this would fill the bucket for anyone.
+ */
+export async function uploadLogoAction(
+  formData: FormData,
+): Promise<{ key: string } | { error: string }> {
+  const curator = await getCurator();
+  if (!curator) return { error: 'You are signed out. Sign in again and retry.' };
+  if (!(await getOwnedCalendar(String(formData.get('id') ?? ''), curator.id))) {
+    return { error: 'This calendar is not yours to change.' };
+  }
+
+  const file = formData.get('logo');
+  if (!(file instanceof File)) return { error: 'No image arrived. Try choosing it again.' };
+  const problem = coverProblem(file);
+  if (problem) return { error: problem.replace('as a cover', 'as a logo') };
+
+  const key = `logos/${crypto.randomUUID().replaceAll('-', '')}.${COVER_TYPES[file.type]}`;
+  const { env } = await getCloudflareContext({ async: true });
+  await env.BUCKET.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type } });
+  // ponytail: a replaced logo stays in the bucket, as covers do — see `uploadCoverAction`.
+  return { key };
 }
 
 /**

@@ -17,6 +17,10 @@ import type { Contributor, Day, TrackVariant } from '@/app/advent/types';
 /** Everything the Calendar interface renders, for every Day. */
 export type CalendarPayload = {
   slug: string;
+  name: string;
+  description: string;
+  /** Where the Curator's logo is served from, or null for none: the header shows the name. */
+  logoUrl: string | null;
   year: number;
   /** Where its Days start: with `year`, the Calendar's span. */
   start_mode: StartMode;
@@ -72,6 +76,9 @@ function media(row: TrackRow): MediaRef {
 
 type TrackRow = {
   slug: string;
+  name: string;
+  description_calendar: string;
+  logo_key: string;
   year: number;
   start_mode: StartMode;
   is_public: number;
@@ -103,7 +110,7 @@ async function readCalendar(slug: string): Promise<CalendarPayload | null> {
   const { env } = await getCloudflareContext({ async: true });
   const [trackResult, variantResult] = await env.DB.batch([
     env.DB.prepare(
-      `select c.slug, c.year, c.start_mode, c.is_public, c.self_filled, s.day, s.credited_to, s.link, s.instagram, s.created_at,
+      `select c.slug, c.name, c.description as description_calendar, c.logo_key, c.year, c.start_mode, c.is_public, c.self_filled, s.day, s.credited_to, s.link, s.instagram, s.created_at,
               t.variant, t.url, t.title, t.artist, t.description, t.buy_link,
               t.cover_key, t.cover_url, t.provider_track_id, t.stream_url
          from calendars c
@@ -177,6 +184,9 @@ async function readCalendar(slug: string): Promise<CalendarPayload | null> {
 
   return {
     slug: results[0].slug,
+    name: results[0].name,
+    description: results[0].description_calendar,
+    logoUrl: results[0].logo_key ? coverPath(results[0].logo_key) : null,
     year: results[0].year,
     start_mode: results[0].start_mode,
     isPublic: results[0].is_public === 1,
@@ -203,7 +213,7 @@ function edgeCache(): Cache | null {
  * cached under the old shape is never read back as the new one.
  */
 const cacheKey = (slug: string) =>
-  new Request(`https://calendar-payload.invalid/v10/${encodeURIComponent(slug)}`);
+  new Request(`https://calendar-payload.invalid/v11/${encodeURIComponent(slug)}`);
 
 /**
  * The Calendar at `slug`, from the cache when it is there and from the database
