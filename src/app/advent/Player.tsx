@@ -173,7 +173,7 @@ export function Player({
               <div className="relative flex items-center gap-4">
                 <button
                   onClick={onPrevious}
-                  className="text-zinc-600 transition-colors hover:text-zinc-900"
+                  className="hidden text-zinc-600 transition-colors hover:text-zinc-900 md:block"
                 >
                   <PreviousIcon className="h-7 w-7 md:h-7 md:w-7" />
                 </button>
@@ -198,7 +198,7 @@ export function Player({
                 <button
                   onClick={() => setShuffleEnabled(!shuffleEnabled)}
                   className={cn(
-                    'transition-colors cursor-pointer md:absolute md:right-0 md:translate-x-full md:pl-2',
+                    'hidden transition-colors cursor-pointer md:absolute md:right-0 md:block md:translate-x-full md:pl-2',
                     shuffleEnabled ? 'text-zinc-900' : 'text-zinc-400'
                   )}
                   title={shuffleEnabled ? 'Disable shuffle' : 'Enable shuffle'}
@@ -207,7 +207,7 @@ export function Player({
                 </button>
               </div>
 
-              <div className="flex min-w-0 flex-1 items-center gap-2 md:w-full md:max-w-md md:flex-none">
+              <div className="flex min-w-0 flex-1 items-center gap-2 pr-2 md:w-full md:max-w-md md:flex-none md:pr-0">
                 <span className="text-xs text-zinc-500">
                   {formatTime(Math.ceil(progress * duration))}
                 </span>
