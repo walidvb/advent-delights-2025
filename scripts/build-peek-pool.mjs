@@ -64,9 +64,9 @@ function readRows() {
     ['wrangler', 'd1', 'execute', 'advent', local ? '--local' : '--remote', '--json', '--command', QUERY],
     { cwd: ROOT, encoding: 'utf-8', maxBuffer: 16 * 1024 * 1024 },
   );
-  // wrangler prints its banner before the JSON, so the payload starts at the
-  // first bracket rather than at the start of the output.
-  return JSON.parse(out.slice(out.indexOf('[')))[0].results;
+  // wrangler prints a banner before the JSON and, in CI, an upgrade notice
+  // after it, so the payload is cut out between the outermost brackets.
+  return JSON.parse(out.slice(out.indexOf('['), out.lastIndexOf(']') + 1))[0].results;
 }
 
 let rows;
