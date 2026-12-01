@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { MediaEngine, type MediaEngineHandle, type Progress } from '@cucu/media/react';
 import { Day, TrackVariant } from './types';
@@ -67,6 +67,18 @@ export function Player({
   const [startedKey, setStartedKey] = useState<string | null>(null);
   const isLoading = isPlaying && (isBuffering || startedKey !== trackKey);
   const { coverImage, buyLink, artistName, trackName } = nowPlaying ?? {};
+
+  // While playing, the tab says what's on; the page's own title comes back on pause.
+  const curator = day?.creditedTo;
+  useEffect(() => {
+    if (!isPlaying || !nowPlaying) return;
+    const pageTitle = document.title;
+    const track = [artistName, trackName].filter(Boolean).join(' - ');
+    document.title = `🔊 ${[curator, track].filter(Boolean).join(': ')}`;
+    return () => {
+      document.title = pageTitle;
+    };
+  }, [isPlaying, nowPlaying, curator, artistName, trackName]);
 
   // Every Day has failed in a row: stop rather than skip round the Calendar forever.
   const failures = useRef(0);
