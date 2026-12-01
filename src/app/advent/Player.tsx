@@ -131,10 +131,10 @@ export function Player({
         onError={handleError}
         refreshStream={refreshStream}
       />
-      <div className="flex w-full flex-wrap items-center justify-between gap-4 px-6 py-3">
+      <div className="flex w-full flex-wrap items-center justify-between gap-4 px-4 py-2 md:px-6 md:py-3">
         {day ? (
           <>
-            <div className="flex items-center gap-3 -0">
+            <div className="hidden items-center gap-3 md:flex">
               <div className="relative h-15 w-15 overflow-hidden rounded">
                 {coverImage && (
                   <img
@@ -168,23 +168,8 @@ export function Player({
                 )}
               </div>
             </div>
-            {buyLink && (
-              <a
-                href={buyLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex md:hidden items-center gap-2 text-sm font-medium text-teal-600 hover:text-teal-700 -0"
-              >
-                <img
-                  src="/bandcamp-button-circle-line-green/bandcamp-button-circle-line-green-128.png"
-                  alt="Bandcamp"
-                  className="h-5 w-5"
-                />
-                Buy track
-              </a>
-            )}
 
-            <div className="flex flex-1 flex-col items-center gap-3 w-ful">
+            <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-col">
               <div className="relative flex items-center gap-4">
                 <button
                   onClick={onPrevious}
@@ -213,7 +198,7 @@ export function Player({
                 <button
                   onClick={() => setShuffleEnabled(!shuffleEnabled)}
                   className={cn(
-                    'absolute right-0 translate-x-full pl-2 transition-colors cursor-pointer',
+                    'transition-colors cursor-pointer md:absolute md:right-0 md:translate-x-full md:pl-2',
                     shuffleEnabled ? 'text-zinc-900' : 'text-zinc-400'
                   )}
                   title={shuffleEnabled ? 'Disable shuffle' : 'Enable shuffle'}
@@ -222,7 +207,7 @@ export function Player({
                 </button>
               </div>
 
-              <div className="flex w-full max-w-md items-center gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2 md:w-full md:max-w-md md:flex-none">
                 <span className="text-xs text-zinc-500">
                   {formatTime(Math.ceil(progress * duration))}
                 </span>
@@ -249,7 +234,7 @@ export function Player({
         )}
 
         {day && (
-          <div>
+          <div className="hidden md:block">
             <span className="text-zinc-500 text-sm">Curated by:</span> <br />{' '}
             {day.contributorLink ? (
               <a
