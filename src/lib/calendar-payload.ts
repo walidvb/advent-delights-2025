@@ -33,8 +33,12 @@ export type CalendarPayload = {
   contributors: Contributor[] | null;
 };
 
-/** The cache holds the payload for a year; writes purge it long before that. */
-const PAYLOAD_MAX_AGE = 60 * 60 * 24 * 365;
+/**
+ * The cache holds the payload for a minute. A write purges it at once in the
+ * data centre that handled the write; every other data centre catches up when
+ * its copy expires, so the lifetime is how stale a viewer elsewhere can be.
+ */
+const PAYLOAD_MAX_AGE = 60;
 
 /**
  * A Track with no cover of its own falls back to the placeholder the original
@@ -199,7 +203,7 @@ function edgeCache(): Cache | null {
  * cached under the old shape is never read back as the new one.
  */
 const cacheKey = (slug: string) =>
-  new Request(`https://calendar-payload.invalid/v9/${encodeURIComponent(slug)}`);
+  new Request(`https://calendar-payload.invalid/v10/${encodeURIComponent(slug)}`);
 
 /**
  * The Calendar at `slug`, from the cache when it is there and from the database
@@ -241,8 +245,8 @@ export async function getCalendarPayload(
  * ponytail: `caches.default` is per data centre, so a purge clears the cache in
  * the data centre that handled the write and leaves the others to expire. The
  * Contributor who just submitted sees their Day immediately; a viewer on
- * another continent may not. Purge by URL through the zone API if that ever
- * matters.
+ * another continent sees it within `PAYLOAD_MAX_AGE`. Purge by URL through the
+ * zone API if that ever needs to be instant everywhere.
  */
 export async function purgeCalendarPayload(slug: string): Promise<void> {
   await edgeCache()?.delete(cacheKey(slug));
