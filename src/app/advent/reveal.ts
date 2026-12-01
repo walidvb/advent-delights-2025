@@ -102,38 +102,33 @@ export function revealedDayCount(span: Span, now: Date): number {
 }
 
 /**
- * The Days a Contributor may still claim: only the ones that have not revealed.
- * A Day nobody claimed before it revealed stays empty for good.
+ * The Days still open to change: every Day, revealed or not, until the Calendar
+ * becomes an Archive. An empty Day that has already revealed is still worth
+ * filling — a late Submission is dealt the earliest free one, Day 1 first — and
+ * the Curator may fill, move or empty any of them. None once it is an Archive.
  */
 export function claimableDays(span: Span, now: Date): number[] {
-  const revealed = revealedDayCount(span, now);
-  return Array.from(
-    { length: daysInCalendar(span) - revealed },
-    (_, i) => revealed + 1 + i
-  );
+  if (isArchived(span, now)) return [];
+  return Array.from({ length: daysInCalendar(span) }, (_, i) => i + 1);
 }
 
 /**
- * The Days a Curator may still move a Submission to or from: every Day that has
- * not revealed, and today's Day as well — the Curator can still put something
- * behind the door that opened this morning, or take it back out. Days before
- * today stay as they opened. None once the Calendar is an Archive.
+ * The Days that have not revealed yet. Bulk reshuffles — compaction, a change
+ * of Start — keep to these: they exist to leave the free Days where there is
+ * still time to fill them, and must not spend a future surprise on a door
+ * people have already opened. A Curator's own one-at-a-time moves are not
+ * limited to them.
  */
-export function movableDays(span: Span, now: Date): number[] {
-  if (isArchived(span, now)) return [];
-  const first = Math.max(1, revealedDayCount(span, now));
-  return Array.from({ length: daysInCalendar(span) - first + 1 }, (_, i) => first + i);
+export function upcomingDays(span: Span, now: Date): number[] {
+  const revealed = revealedDayCount(span, now);
+  return Array.from({ length: daysInCalendar(span) - revealed }, (_, i) => revealed + 1 + i);
 }
 
 /**
  * Whether a Calendar has become an Archive: its last Day's date is over, so every Day is
  * open, nothing more can be added, and nothing already there can be changed.
- *
- * Deliberately a day later than the point where `claimableDays` runs out. That
- * one is about claiming, and a Day cannot be claimed once it has opened; this
- * one is about the Calendar being finished. On the last date itself the last Day is
- * still opening, and a Contributor should still be able to fix a broken link in
- * it.
+ * On the last date itself the last Day is still opening, so a Contributor can
+ * still fix a broken link in it — and any empty Day can still be filled.
  */
 export function isArchived(span: Span, now: Date): boolean {
   return now >= dayDate(span, daysInCalendar(span) + 1);
@@ -167,18 +162,18 @@ function frozenDays(span: Span): number[] {
  * the earliest free one, then the next latest to the next earliest, until no
  * claimed Day sits after a free one.
  *
- * Only Days still claimable count, as source or target: a Day that has
- * revealed stays as it opened. Frozen Days are never moved.
+ * Only upcoming Days count, as source or target (see `upcomingDays`). Frozen
+ * Days are never moved.
  */
 export function compactionMoves(
   claimed: number[],
-  claimable: number[],
+  upcoming: number[],
   span: Span,
 ): DayMove[] {
   const frozen = frozenDays(span);
   const taken = new Set(claimed);
-  const free = claimable.filter((day) => !taken.has(day)).sort((a, b) => a - b);
-  const movable = claimable
+  const free = upcoming.filter((day) => !taken.has(day)).sort((a, b) => a - b);
+  const movable = upcoming
     .filter((day) => taken.has(day) && !frozen.includes(day))
     .sort((a, b) => b - a);
 
@@ -199,8 +194,8 @@ export function compactionMoves(
  * when nothing is nearer. A tie goes to the earlier Day, keeping the free ones
  * towards the end.
  *
- * Both Days must be in `movable` (see `movableDays`): a Day before today stays
- * as it opened. Null when the move is not allowed; empty when there is nothing to do.
+ * Both Days must be in `movable` (see `claimableDays`). Null when the move is
+ * not allowed; empty when there is nothing to do.
  * When someone is shifted, theirs is always the second move.
  */
 export function moveWithShift(
@@ -227,7 +222,7 @@ export function moveWithShift(
 /**
  * Where every Submission goes when a Calendar's start changes from `from` to
  * `to`: each keeps the date it reveals on. One whose date falls before the new
- * first Day goes to the closest Day still claimable under the new start, the
+ * first Day goes to the closest upcoming Day under the new start, the
  * earlier one on a tie. Null when that cannot be done: a claimed Day has
  * already revealed (it stays as it opened), or there is nowhere left to put
  * someone.
@@ -241,7 +236,7 @@ export function startChangeMoves(
   if (claimed.some((day) => day <= revealedDayCount(from, now))) return null;
 
   const shift = daysBetween(season(to).first, season(from).first);
-  const claimable = claimableDays(to, now);
+  const claimable = upcomingDays(to, now);
   const placed = new Set<number>();
   const moves: DayMove[] = [];
   const outside: number[] = [];

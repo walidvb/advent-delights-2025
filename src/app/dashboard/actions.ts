@@ -23,6 +23,7 @@ export async function createCalendarAction(formData: FormData) {
     String(formData.get('name') ?? ''),
     String(formData.get('description') ?? ''),
     formData.get('tracksPerDay') === 'one' ? 'one' : 'two',
+    formData.get('fill') === 'self',
   );
 
   redirect(result === 'name' ? '/dashboard/new?error=name' : dashboardWithSlugNotice(result));
@@ -160,9 +161,6 @@ export async function fillDayAction(previous: FillState, formData: FormData): Pr
   if (problem) return { attempt, error: problem, draft };
 
   const result = await fillDay(id, curator.id, day, draft);
-  if (result === 'revealed') {
-    return { attempt, error: `Day ${day} has already opened, so it stays empty.`, draft };
-  }
   if (result === 'archived') {
     return { attempt, error: 'This Calendar has finished — an Archive can no longer be changed.', draft };
   }

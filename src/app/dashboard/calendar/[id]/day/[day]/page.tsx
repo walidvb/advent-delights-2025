@@ -194,9 +194,7 @@ async function SelfFilledDay({
             />
           ) : (
             <p className="text-sm text-zinc-600">
-              {target.archived
-                ? 'This Calendar has finished — an Archive can no longer be changed.'
-                : `Day ${day} has already opened, so it stays empty.`}
+              This Calendar has finished — an Archive can no longer be changed.
             </p>
           )}
         </div>

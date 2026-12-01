@@ -74,6 +74,22 @@ export default async function NewCalendarPage({
             </label>
           </fieldset>
 
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-sm">Who fills the days</legend>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="radio" name="fill" value="contributors" defaultChecked className="mt-1" />
+              <span>
+                Contributors <span className="text-zinc-500">— share a link; each person claims a day, and you don&apos;t see what&apos;s behind it</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="radio" name="fill" value="self" className="mt-1" />
+              <span>
+                Me <span className="text-zinc-500">— you fill every day yourself and pick which day each goes on</span>
+              </span>
+            </label>
+          </fieldset>
+
           <div className="flex items-center gap-3 pt-2">
             <button
               type="submit"

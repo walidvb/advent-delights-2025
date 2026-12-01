@@ -188,7 +188,7 @@ export default async function CalendarSettingsPage({
               can still open it.
             </p>
 
-            {/* Admin-only for now: an Admin turns this on from /admin. Curators may
+            {/* Chosen at creation; after that Admin-only, from /admin. Curators may
                 get the switch back here later — saving Settings doesn't touch the
                 flag, so this needs wiring into updateCalendar again if it does.
             <label className="flex items-center gap-2 text-sm">

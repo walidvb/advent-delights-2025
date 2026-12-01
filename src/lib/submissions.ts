@@ -35,8 +35,8 @@ export { readDraft } from './draft';
  * **The Day is dealt, not chosen** — to a Contributor. (A Self-filled
  * Calendar's Curator picks theirs: `fillDay`.) A Contributor never sees which Days are
  * free, only how full the Calendar is. `createSubmission` picks a random
- * still-claimable Day itself — the earliest one instead, once December is
- * five days off (`fillsEarliest`) — at the moment of insert — reserving one earlier,
+ * empty Day itself — the earliest one instead, even one already opened, once
+ * Day 1 is five days off (`fillsEarliest`) — at the moment of insert — reserving one earlier,
  * when the claim form is first opened, would let an abandoned form squat a Day
  * forever with nothing behind it.
  */
@@ -64,9 +64,9 @@ export type SubmitView = {
   totalDays: number;
   /** Submissions that exist, whether or not their Day has since revealed. */
   claimedCount: number;
-  /** Days nobody has claimed and that have not yet revealed — what a deal can still land on. */
+  /** Days nobody has claimed, opened or not — what a deal can still land on. */
   claimableCount: number;
-  /** Days that have opened for good and can never be dealt again. */
+  /** Days that have opened. An empty one can still be dealt. */
   revealedCount: number;
   /** The same Curator's Calendar from the year before, if they made one. */
   lastYearSlug: string | null;
@@ -320,10 +320,10 @@ export type ClaimResult =
 const DEAL_ATTEMPTS = 8;
 
 /**
- * A Day nobody has claimed yet and that has not revealed, or null once there
- * is nothing left to deal. Random until five days before December, the
- * earliest free one from then on, so late Submissions close the gaps nearest
- * the first door. Read fresh on every attempt: a Day another
+ * A Day nobody has claimed yet, or null once there is nothing left to deal.
+ * Random until five days before Day 1, the earliest free one from then on —
+ * even one that has already revealed — so late Submissions close the gaps
+ * nearest the first door. Read fresh on every attempt: a Day another
  * Contributor just took is not offered a second time within the same call.
  */
 async function dealADay(
@@ -616,16 +616,16 @@ export async function getDayToFill(
   };
 }
 
-export type FillResult = { calendarSlug: string } | 'not-found' | 'revealed' | 'archived';
+export type FillResult = { calendarSlug: string } | 'not-found' | 'archived';
 
 /**
  * Puts a Submission on the Day the Curator chose, or rewrites the one already
  * there. The self-filled counterpart of `createSubmission`: the Day is picked,
  * not dealt, because the person picking is the one the surprise was for.
  *
- * The reveal rules still hold. An empty Day that has already revealed stays
- * empty (`'revealed'`), and an Archive cannot be changed (`'archived'`).
- * `'not-found'` covers a Calendar that is not theirs or not self-filled.
+ * Any Day may be filled, even one that has already revealed; only an Archive
+ * cannot be changed (`'archived'`). `'not-found'` covers a Calendar that is not
+ * theirs or not self-filled, or a Day it does not have.
  */
 export async function fillDay(
   calendarId: string,
@@ -650,7 +650,7 @@ export async function fillDay(
     return updated ?? 'not-found';
   }
 
-  if (!claimableDays(calendar, new Date()).includes(day)) return 'revealed';
+  if (!claimableDays(calendar, new Date()).includes(day)) return 'not-found';
 
   const id = crypto.randomUUID().replaceAll('-', '');
   const variants = await readVariants(calendarId);

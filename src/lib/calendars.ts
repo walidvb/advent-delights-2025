@@ -1,5 +1,5 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import { claimableDays, compactionMoves, type StartMode } from '@/app/advent/reveal';
+import { compactionMoves, upcomingDays, type StartMode } from '@/app/advent/reveal';
 import { purgeCalendarPayload } from './calendar-payload';
 
 /**
@@ -169,6 +169,7 @@ export async function createCalendar(
   rawName: string,
   rawDescription: string,
   shape: CalendarShape,
+  selfFilled: boolean,
 ): Promise<ChosenSlug | 'name'> {
   const name = rawName.trim();
   if (!name) return 'name';
@@ -181,8 +182,8 @@ export async function createCalendar(
     database
       .prepare(
         // Public by default; the Curator can make it private in Settings.
-        `insert into calendars (id, curator_id, name, description, year, slug, submit_slug, is_public, created_at)
-         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8)`,
+        `insert into calendars (id, curator_id, name, description, year, slug, submit_slug, is_public, self_filled, created_at)
+         values (?1, ?2, ?3, ?4, ?5, ?6, ?7, 1, ?8, ?9)`,
       )
       .bind(
         id,
@@ -192,6 +193,7 @@ export async function createCalendar(
         new Date().getFullYear(),
         slug.slug,
         submitSlug,
+        selfFilled ? 1 : 0,
         Date.now(),
       ),
     ...VARIANTS[shape].map((v, position) =>
@@ -248,7 +250,7 @@ export async function listCalendars(curatorId: string): Promise<CalendarWithCoun
     participants: [...(participants.get(calendar.id) ?? [])],
     movableCount: compactionMoves(
       days.get(calendar.id) ?? [],
-      claimableDays(calendar, now),
+      upcomingDays(calendar, now),
       calendar,
     ).length,
   }));
@@ -295,7 +297,7 @@ export async function updateCalendar(
   await (await db())
     .prepare(
       // Ownership was settled by `getOwnedCalendar` above, Admins included.
-      // Not `self_filled`: only an Admin sets that, from `/admin`.
+      // Not `self_filled`: chosen at creation; after that only an Admin changes it, from `/admin`.
       `update calendars set name = ?2, description = ?3, slug = ?4, is_public = ?5
          where id = ?1`,
     )

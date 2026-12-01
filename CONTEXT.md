@@ -29,8 +29,8 @@ the Curator sees every Day's contents.
 A Calendar whose Curator fills every Day themselves rather than sending round a
 Submit slug. The Curator picks the Day for each Submission instead of being
 dealt one, and sees what is behind every door — including any a Contributor
-filled before the Calendar became self-filled. Only an Admin marks a Calendar
-self-filled; it is off by default.
+filled before the Calendar became self-filled. The Curator chooses it when
+creating the Calendar (off by default); after that, only an Admin changes it.
 
 ### Admin
 
@@ -51,9 +51,13 @@ twenty-five Days and Day N revealed on the Nth of December.
 Keep the two senses apart. "Day" always means the position. When the calendar
 date is meant, say so explicitly.
 
-A Day is either claimed (it has a Submission) or empty. An empty Day stays empty
-once it has revealed. A Curator may move a Submission between Days that reveal
-today or later; whoever already held the target shifts to the closest one free.
+A Day is either claimed (it has a Submission) or empty. A Contributor's
+Submission is dealt a random empty Day until five days before Day 1, then the
+earliest empty one — even a Day that has already revealed — so the first doors
+fill first. Until the Calendar is an Archive, a Curator may fill, empty or move
+any Day, opened or not — what goes behind an opened door is their call. A moved
+Submission's target holder shifts to the closest Day free. Changing the Start is
+the exception: refused once a claimed Day has opened (see Start).
 
 ### Start
 

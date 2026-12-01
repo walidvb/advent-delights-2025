@@ -1,9 +1,9 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import {
   claimableDays,
+  upcomingDays,
   compactionMoves,
   daysInCalendar,
-  movableDays,
   moveWithShift,
   hasChoosableStart,
   startChangeMoves,
@@ -36,8 +36,6 @@ export type CuratedDay = {
   day: number;
   claimedBy: string | null;
   claimable: boolean;
-  /** The Curator may move a Submission to or from it: see `movableDays`. */
-  movable: boolean;
 };
 
 /**
@@ -108,19 +106,17 @@ export async function getClaims(
 
   const claimedBy = new Map(results.map((row) => [row.day, row.credited_to]));
   const claimable = new Set(claimableDays(calendar, new Date()));
-  const movable = new Set(movableDays(calendar, new Date()));
 
   return {
     claimedCount: claimedBy.size,
     // Newest first already; a Set keeps each name at its latest Submission.
     participants: [...new Set(results.map((row) => row.credited_to))],
-    movableCount: compactionMoves([...claimedBy.keys()], [...claimable], calendar)
+    movableCount: compactionMoves([...claimedBy.keys()], upcomingDays(calendar, new Date()), calendar)
       .length,
     days: Array.from({ length: daysInCalendar(calendar) }, (_, i) => ({
       day: i + 1,
       claimedBy: claimedBy.get(i + 1) ?? null,
       claimable: claimable.has(i + 1),
-      movable: movable.has(i + 1),
     })),
   };
 }
@@ -202,9 +198,8 @@ export async function revealDay(
 
 /**
  * Removes the Submission on one Day, content unseen. The Day goes back to being
- * empty, and so becomes claimable again under the usual rule — `claimableDays`
- * still refuses a Day that has revealed, so this cannot reopen a door people
- * have already looked behind.
+ * empty, and so claimable again — even a Day that has revealed: what to put
+ * behind an opened door is the Curator's call.
  *
  * False when the Calendar is not theirs or the Day was already empty.
  */
@@ -258,7 +253,7 @@ export async function compactDays(calendarId: string, curatorId: string): Promis
     .all<{ day: number }>();
   const moves = compactionMoves(
     results.map((row) => row.day),
-    claimableDays(calendar, new Date()),
+    upcomingDays(calendar, new Date()),
     calendar,
   );
   if (moves.length === 0) return 0;
@@ -282,10 +277,11 @@ export type MoveResult = 'moved' | 'not-found' | 'not-allowed' | 'conflict';
 /**
  * Moves the Submission on Day `from` to Day `to`. Whoever already held `to` is
  * shifted to the closest Day still available — see `moveWithShift`. Both Days
- * must be today's or later (`movableDays`).
+ * must still be open to change (`claimableDays`).
  *
  * Nobody is told, for the same reason as `compactDays`: a Contributor never
- * sees their Day, so a move before it reveals changes nothing they could see.
+ * sees their Day. Moving one that has revealed changes what viewers already
+ * opened; that is the Curator's call.
  *
  * The displaced Submission is parked on a negative Day for the length of the
  * transaction, so the unique index on (calendar_id, day) holds at every step
@@ -308,7 +304,7 @@ export async function moveSubmission(
     .all<{ day: number }>();
   const moves = moveWithShift(
     results.map((row) => row.day),
-    movableDays(calendar, new Date()),
+    claimableDays(calendar, new Date()),
     from,
     to,
   );
