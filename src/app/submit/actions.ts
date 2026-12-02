@@ -2,7 +2,7 @@
 
 import { dayDateLabel } from '@/app/advent/reveal';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import { headers } from 'next/headers';
+import { requestOrigin } from '@/lib/site';
 import { calendarPath } from '@/lib/calendars';
 import { COVER_TYPES, coverProblem } from '@/lib/covers';
 import { sendEmail } from '@/lib/email';
@@ -98,8 +98,7 @@ async function sendReceipt(
 ): Promise<void> {
   if (!email) return;
   try {
-    const incoming = await headers();
-    const base = `${incoming.get('x-forwarded-proto') ?? 'http'}://${incoming.get('host')}`;
+    const base = await requestOrigin();
     const editUrl = base + claimed.editPath;
     const calendarUrl = base + claimed.calendarPath;
     const subject = `Your Day in ${calendarName}`;

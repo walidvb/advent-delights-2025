@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getCurator } from '@/lib/auth';
+import { requestOrigin } from '@/lib/site';
 import { calendarPath, getOwnedCalendar, submitPath } from '@/lib/calendars';
 import { getClaims } from '@/lib/curation';
 import { CopyLink } from '@/app/dashboard/CopyLink';
@@ -15,11 +15,6 @@ import { dayDateLabel, isArchived } from '@/app/advent/reveal';
 
 const field =
   'w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus:ring-2 focus:ring-ring';
-
-async function origin() {
-  const incoming = await headers();
-  return `${incoming.get('x-forwarded-proto') ?? 'http'}://${incoming.get('host')}`;
-}
 
 export default async function CalendarSettingsPage({
   params,
@@ -35,7 +30,7 @@ export default async function CalendarSettingsPage({
   const [calendar, claims, base, { compacted, start }] = await Promise.all([
     getOwnedCalendar(id, curator.id),
     getClaims(id, curator.id),
-    origin(),
+    requestOrigin(),
     searchParams,
   ]);
   if (!calendar || !claims) notFound();

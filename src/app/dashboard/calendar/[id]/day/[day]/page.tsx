@@ -1,7 +1,7 @@
 import Link from 'next/link';
-import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getCurator } from '@/lib/auth';
+import { requestOrigin } from '@/lib/site';
 import { getOwnedCalendar } from '@/lib/calendars';
 import { getClaim, getClaims, revealDay } from '@/lib/curation';
 import { getDayToFill } from '@/lib/submissions';
@@ -47,8 +47,6 @@ export default async function CuratorDayPage({
   if (!claim) notFound();
 
   const revealed = spoil === '1' ? await revealDay(id, curator.id, day) : null;
-  const incoming = await headers();
-  const origin = `${incoming.get('x-forwarded-proto') ?? 'http'}://${incoming.get('host')}`;
 
   return (
     <main className="flex min-h-dvh justify-center bg-[url('/light.webp')] bg-cover bg-fixed bg-center px-4 py-10">
@@ -114,7 +112,7 @@ export default async function CuratorDayPage({
               <CopyLink
                 label="Edit link"
                 hint={`send to ${claim.claimedBy} so they can change it`}
-                url={origin + revealed.editPath}
+                url={(await requestOrigin()) + revealed.editPath}
                 openable
               />
             </div>
