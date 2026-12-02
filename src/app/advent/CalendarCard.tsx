@@ -1,12 +1,13 @@
 'use client';
 
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAdventDay } from './AdventDayContext';
 import { dayDate } from './reveal';
-import { Day, TrackVariant } from './types';
+import { Day } from './types';
 import { cn } from '@/lib/utils';
 import { swapPop } from './swap-pop';
+import { MaskedCover } from './MaskedCover';
 
 interface CalendarCardProps {
   day: Day;
@@ -21,45 +22,6 @@ interface CalendarCardProps {
   entranceDelay: number;
   /** This card's place in the corner-to-corner sweep a Variant swap makes. */
   swapStep: number;
-}
-
-interface MaskRect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-function pseudoRandom(seed: number): number {
-  const x = Math.sin(seed) * 10000;
-  return x - Math.floor(x);
-}
-
-function generateMaskRect(dayNumber: number, variant: TrackVariant): MaskRect {
-  let seed = dayNumber * 123.456;
-  const rand = () => {
-    seed += 1;
-    if (variant === 'light') {
-      seed += 1;
-    }
-    return pseudoRandom(seed);
-  };
-
-  const maxArea = 500;
-  const minDim = 10;
-  const maxDim = 30;
-
-  const width = minDim + rand() * (maxDim - minDim);
-  const maxHeight = Math.min(maxDim, maxArea / width);
-  const height = minDim + rand() * Math.max(0, maxHeight - minDim);
-
-  const padding = 25;
-  const maxX = 100 - width - padding;
-  const maxY = 100 - height - padding;
-  const x = padding + rand() * (maxX - padding);
-  const y = padding + rand() * (maxY - padding);
-
-  return { x, y, width, height };
 }
 
 export function CalendarCard({
@@ -80,16 +42,12 @@ export function CalendarCard({
   const isUnrevealed = !isInactive && !isRevealed;
   const [isHovered, setIsHovered] = useState(false);
   const [isRevealing, setIsRevealing] = useState(false);
-  // Per Variant: during a swap both covers are mounted, each with its own mask.
-  const maskId = `${useId()}-${variant}`;
   // Today's unopened card asks to be opened: a short wiggle every few seconds,
   // like a present being shaken. Left still for anyone who asked for less motion.
   const reduceMotion = useReducedMotion();
   const shake = isToday && isUnrevealed && !reduceMotion;
 
   const coverImage = day.tracks[variant]?.coverImage;
-
-  const hasCoverImage = !!coverImage;
 
   const fallbackColor = useMemo(() => {
     const colors = [
@@ -121,11 +79,6 @@ export function CalendarCard({
     ];
     return colors[day.dayIndex % colors.length];
   }, [day.dayIndex]);
-
-  const maskRect = useMemo(
-    () => generateMaskRect(day.dayIndex + 1, variant),
-    [day.dayIndex, variant]
-  );
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
@@ -168,72 +121,7 @@ export function CalendarCard({
     }
   };
 
-  const getMaskState = ():
-    | 'entrance'
-    | 'initial'
-    | 'revealing'
-    | 'revealed' => {
-    if (isRevealing) return 'revealing';
-    if (isRevealed) return 'revealed';
-    return 'initial';
-  };
-
-  const maskState = getMaskState();
-  const shouldMask = !isRevealed;
-
-  const aspectRatio = maskRect.width / maskRect.height;
-  const centerX = maskRect.x + maskRect.width / 2;
-  const centerY = maskRect.y + maskRect.height / 2;
-
-  const phase1Width = maskRect.width * 1.5;
-  const phase1Height = maskRect.height * 1.5;
-  const phase1X = centerX - phase1Width / 2;
-  const phase1Y = centerY - phase1Height / 2;
-
-  const finalSize = 200;
-  const finalWidth = aspectRatio >= 1 ? finalSize : finalSize * aspectRatio;
-  const finalHeight = aspectRatio >= 1 ? finalSize / aspectRatio : finalSize;
-  const finalX = centerX - finalWidth / 2 - 50;
-  const finalY = centerY - finalHeight / 2 - 50;
-
-  const maskVariants = {
-    entrance: {
-      x: centerX,
-      y: centerY,
-      width: 0,
-      height: 0,
-    },
-    initial: {
-      x: maskRect.x,
-      y: maskRect.y,
-      width: maskRect.width,
-      height: maskRect.height,
-    },
-    revealing: {
-      x: [maskRect.x, phase1X, finalX],
-      y: [maskRect.y, phase1Y, finalY],
-      width: [maskRect.width, phase1Width, finalWidth + 100],
-      height: [maskRect.height, phase1Height, finalHeight + 100],
-    },
-    revealed: {
-      x: finalX,
-      y: finalY,
-      width: finalWidth + 100,
-      height: finalHeight + 100,
-    },
-  };
-
-  const entranceTransition = {
-    duration: 0.5,
-    delay: entranceDelay,
-    ease: [0.22, 1, 0.36, 1] as const,
-  };
-
-  const revealTransition = {
-    duration: 0.5,
-    times: [0, 0.35, 1],
-    ease: 'easeInOut' as const,
-  };
+  const maskState = isRevealing ? 'revealing' : isRevealed ? 'revealed' : 'initial';
 
   return (
     <motion.div
@@ -284,7 +172,7 @@ export function CalendarCard({
             <div
               className="absolute inset-0 overflow-hidden"
               style={
-                hasCoverImage
+                coverImage
                   ? {
                       backgroundImage: `url(${coverImage})`,
                       backgroundSize: 'cover',
@@ -310,57 +198,14 @@ export function CalendarCard({
             />
           )}
 
-          <motion.div
-            className="absolute inset-0"
-            animate={{
-              scale: isRevealing || isRevealed ? 1 : 1.1,
-            }}
-            transition={{ duration: 0.3, ease: 'easeInOut' }}
-          >
-            <svg
-              className="absolute inset-0 w-full h-full"
-              viewBox="0 0 100 100"
-              preserveAspectRatio="xMidYMid slice"
-            >
-              <defs>
-                <mask id={maskId}>
-                  <rect x="0" y="0" width="100" height="100" fill="black" />
-                  <motion.rect
-                    key={variant}
-                    fill="white"
-                    initial="entrance"
-                    animate={maskState}
-                    variants={maskVariants}
-                    transition={
-                      maskState === 'initial'
-                        ? entranceTransition
-                        : revealTransition
-                    }
-                  />
-                </mask>
-              </defs>
-              {hasCoverImage ? (
-                <image
-                  href={coverImage}
-                  x="0"
-                  y="0"
-                  width="100"
-                  height="100"
-                  preserveAspectRatio="xMidYMid slice"
-                  mask={shouldMask ? `url(#${maskId})` : undefined}
-                />
-              ) : (
-                <rect
-                  x="0"
-                  y="0"
-                  width="100"
-                  height="100"
-                  fill={fallbackColor}
-                  mask={shouldMask ? `url(#${maskId})` : undefined}
-                />
-              )}
-            </svg>
-          </motion.div>
+          <MaskedCover
+            dayIndex={day.dayIndex}
+            variant={variant}
+            coverImage={coverImage}
+            fallbackColor={fallbackColor}
+            state={maskState}
+            entranceDelay={entranceDelay}
+          />
         </motion.div>
       </AnimatePresence>
 

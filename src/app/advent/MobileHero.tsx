@@ -1,11 +1,12 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Info } from 'lucide-react';
 import { useAdventDay } from './AdventDayContext';
 import { Day } from './types';
+import { MaskedCover } from './MaskedCover';
 
 interface MobileHeroProps {
   day: Day;
@@ -20,6 +21,9 @@ interface MobileHeroProps {
 }
 
 const SWIPE_DISTANCE = 60;
+
+/** How long the window takes to grow over the cover once the door is opened. */
+const REVEAL_MS = 600;
 
 const noop = () => () => {};
 
@@ -45,6 +49,16 @@ export function MobileHero({
   const isLocked = hydrated && day.dayIndex > currentDayIndex;
   const isSealed = hydrated && !isLocked && !isRevealed;
   const isOpen = hydrated && isRevealed;
+  // The door opens (and plays) on the tap itself; the window then grows over
+  // the cover before the track's details show.
+  const [revealingIndex, setRevealingIndex] = useState<number | null>(null);
+  const isRevealing = revealingIndex === day.dayIndex;
+  const handleOpen = () => {
+    const index = day.dayIndex;
+    setRevealingIndex(index);
+    setTimeout(() => setRevealingIndex((current) => (current === index ? null : current)), REVEAL_MS);
+    onOpen();
+  };
 
   // A horizontal swipe steps through the Days; vertical stays the page's scroll.
   const swipeStart = useRef<number | null>(null);
@@ -103,7 +117,7 @@ export function MobileHero({
       >
         <AnimatePresence initial={false}>
           <motion.div
-            key={`${day.dayIndex}-${variant}-${isOpen}`}
+            key={`${day.dayIndex}-${variant}`}
             initial={{ opacity: 0, scale: 1.04 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0 }}
@@ -111,13 +125,23 @@ export function MobileHero({
             className="absolute inset-0"
           >
             {track?.coverImage && hydrated && !isLocked && (
-              <img
-                src={track.coverImage}
-                alt=""
-                draggable={false}
-                className="absolute inset-0 h-full w-full object-cover"
-                style={isSealed ? { filter: 'blur(40px)', transform: 'scale(1.15)' } : undefined}
-              />
+              <>
+                {(isSealed || isRevealing) && (
+                  <img
+                    src={track.coverImage}
+                    alt=""
+                    draggable={false}
+                    className="absolute inset-0 h-full w-full object-cover"
+                    style={{ filter: 'blur(40px)', transform: 'scale(1.15)' }}
+                  />
+                )}
+                <MaskedCover
+                  dayIndex={day.dayIndex}
+                  variant={variant}
+                  coverImage={track.coverImage}
+                  state={isRevealing ? 'revealing' : isOpen ? 'revealed' : 'initial'}
+                />
+              </>
             )}
           </motion.div>
         </AnimatePresence>
@@ -132,7 +156,7 @@ export function MobileHero({
 
         {isSealed && (
           <button
-            onClick={onOpen}
+            onClick={handleOpen}
             className="absolute inset-0 flex items-end justify-center pb-6"
           >
             <span className="rounded-full bg-white px-4 py-1.5 text-sm font-medium text-zinc-800 shadow-sm">
@@ -141,7 +165,7 @@ export function MobileHero({
           </button>
         )}
 
-        {isOpen && !isLocked && (
+        {isOpen && !isLocked && !isRevealing && (
           <>
             {/* Empty on a Self-filled Calendar, which credits nobody. */}
             {day.creditedTo && (
