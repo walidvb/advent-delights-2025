@@ -5,7 +5,7 @@ import { useId, useMemo } from 'react';
 import { TrackVariant } from './types';
 
 /** Where a door stands: a peek through a small window, opening, or open. */
-export type MaskState = 'initial' | 'revealing' | 'revealed';
+type MaskState = 'initial' | 'revealing' | 'revealed';
 
 interface MaskedCoverProps {
   dayIndex: number;
