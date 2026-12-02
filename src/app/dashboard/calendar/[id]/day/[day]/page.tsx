@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { getCurator } from '@/lib/auth';
 import { getOwnedCalendar } from '@/lib/calendars';
@@ -6,6 +7,7 @@ import { getClaim, getClaims, revealDay } from '@/lib/curation';
 import { getDayToFill } from '@/lib/submissions';
 import { dayDateLabel, daysInCalendar } from '@/app/advent/reveal';
 import { deleteSubmissionAction } from '@/app/dashboard/actions';
+import { CopyLink } from '@/app/dashboard/CopyLink';
 import { FillForm } from './FillForm';
 
 /**
@@ -45,6 +47,8 @@ export default async function CuratorDayPage({
   if (!claim) notFound();
 
   const revealed = spoil === '1' ? await revealDay(id, curator.id, day) : null;
+  const incoming = await headers();
+  const origin = `${incoming.get('x-forwarded-proto') ?? 'http'}://${incoming.get('host')}`;
 
   return (
     <main className="flex min-h-dvh justify-center bg-[url('/light.webp')] bg-cover bg-fixed bg-center px-4 py-10">
@@ -107,12 +111,12 @@ export default async function CuratorDayPage({
               <p className="border-t border-zinc-100 pt-3 text-xs text-zinc-500">
                 Only you can see this. {dayDateLabel(calendar, day)} still reveals normally for everyone else.
               </p>
-              <Link
-                href={revealed.editPath}
-                className="self-start rounded-full bg-zinc-900 px-4 py-2 text-sm font-medium text-zinc-50"
-              >
-                Edit submission
-              </Link>
+              <CopyLink
+                label="Edit link"
+                hint={`send to ${claim.claimedBy} so they can change it`}
+                url={origin + revealed.editPath}
+                openable
+              />
             </div>
           ) : (
             <div className="flex items-center justify-between gap-4">
