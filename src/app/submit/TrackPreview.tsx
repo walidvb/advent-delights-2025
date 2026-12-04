@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { detectProvider, normalizeUrl, type MediaRef } from '@cucu/media/core';
-import { MediaEngine, type Progress } from '@cucu/media/react';
+import { MediaEngine, type MediaEngineHandle, type Progress } from '@cucu/media/react';
 
 /**
  * A play button and a progress line, so a Contributor can hear what they are
@@ -33,6 +33,7 @@ export function TrackPreview({
       : { provider, url: normalizeUrl(url) ?? url, streamUrl };
   const key = media ? `${media.url}|${media.streamUrl ?? ''}` : null;
 
+  const engineRef = useRef<MediaEngineHandle>(null);
   const [state, setState] = useState({ key, playing: false, played: 0, failed: false });
   // A new link stops the old one rather than playing on into it.
   if (state.key !== key) setState({ key, playing: false, played: 0, failed: false });
@@ -55,6 +56,7 @@ export function TrackPreview({
   return (
     <div className="flex items-start gap-3 rounded-md border border-border px-3 py-2">
       <MediaEngine
+        ref={engineRef}
         media={media}
         playing={state.playing}
         onProgress={(p: Progress) => setState((s) => ({ ...s, played: p.played }))}
@@ -79,12 +81,25 @@ export function TrackPreview({
         {state.failed ? (
           <span className="text-xs text-destructive">That link wouldn&apos;t play here.</span>
         ) : (
-          <span className="h-1 overflow-hidden rounded-full bg-zinc-900/10">
-            <span
-              className="block h-full bg-zinc-900 transition-[width]"
-              style={{ width: `${state.played * 100}%` }}
-            />
-          </span>
+          // The padding widens what a finger can hit around the thin line.
+          <button
+            type="button"
+            aria-label="Seek in the preview"
+            onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const played = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+              engineRef.current?.seekTo(played);
+              setState((s) => ({ ...s, played, playing: true, failed: false }));
+            }}
+            className="-my-2 cursor-pointer py-2"
+          >
+            <span className="block h-1 overflow-hidden rounded-full bg-zinc-900/10">
+              <span
+                className="block h-full bg-zinc-900 transition-[width]"
+                style={{ width: `${state.played * 100}%` }}
+              />
+            </span>
+          </button>
         )}
       </div>
     </div>
