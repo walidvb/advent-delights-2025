@@ -19,7 +19,7 @@ const ReactPlayer = dynamic(() => import('react-player'), { ssr: false });
 export type PeekVariant = 'light' | 'heavy';
 
 /** One Day of some past Calendar, as `scripts/build-peek-pool.mjs` bakes it. */
-type PeekDay = {
+export type PeekDay = {
   by: string;
   light: { url: string; cover: string };
   heavy: { url: string; cover: string };
@@ -52,7 +52,7 @@ const NO_DAYS: PeekDay[] = [];
 let dealt: PeekDay[] | null = null;
 const neverChanges = () => () => {};
 
-function useDealtDays() {
+export function useDealtDays() {
   // Leaving the page drops the deal, so coming back to it — by the logo link,
   // say, rather than a reload — deals afresh.
   useEffect(
@@ -226,11 +226,12 @@ function Cell({
 }
 
 /**
- * The Calendar's own switch, shrunk into a grid cell. It carries the two
- * backgrounds the way the Calendar's does — the pill wears the Variant you are
- * not in, so the control shows what you would be switching to.
+ * The Calendar's own switch, shrunk to sit in a peek grid cell or the 404
+ * page's header. It carries the two backgrounds the way the Calendar's does —
+ * the pill wears the Variant you are not in, so the control shows what you
+ * would be switching to.
  */
-function VariantPill({
+export function VariantPill({
   variant,
   onChange,
 }: {

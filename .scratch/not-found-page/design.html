@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>404 — Advent Delights (design mockup)</title>
+<!--
+  Design mockup for the 404 page. Serve the repo root (the "static" launch
+  config) and open /.scratch/not-found-page/design.html.
+
+  Days are dealt at random from src/app/peek-pool.json, the landing page's pool
+  (every Day of every finished, public Calendar). Covers here are YouTube
+  thumbnails, because the pool's own /cover/ paths need the app running.
+-->
+<style>
+  @font-face {
+    font-family: "Luthon Southard Script";
+    src: url("/public/font/luthon-southard-script.woff2") format("woff2");
+  }
+  @keyframes tipPop {
+    0% { opacity: 0; transform: translateX(-50%) translateY(6px) scale(.72) rotate(-4deg); }
+    60% { opacity: 1; transform: translateX(-50%) translateY(-2px) scale(1.06) rotate(1.5deg); }
+    100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1) rotate(0deg); }
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Avenir", "Avenir Next", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased; overflow: hidden;
+  }
+  a { color: inherit; }
+
+  /* Mood tokens, as the landing page picks them per Variant. */
+  .light { --ink:#18181b; --body:#3f3f46; --muted:#52525b; --scrim:rgb(238 242 248); --ring:#18181b;
+           --cta-bg:#18181b; --cta-ink:#fafafa; --hollow:rgb(24 24 27/.5); --hollow-bg:rgb(255 255 255/.62);
+           --bg:url(/public/light.webp); }
+  .heavy { --ink:#fafafa; --body:#d4d4d8; --muted:#a1a1aa; --scrim:rgb(12 28 34); --ring:#f4f4f5;
+           --cta-bg:#fafafa; --cta-ink:#18181b; --hollow:rgb(250 250 250/.5); --hollow-bg:rgb(16 24 28/.62);
+           --bg:url(/public/dark.webp); }
+
+  /*
+    The whole page is a close look at a Calendar: Days 1–24 in a 5 × 5 grid,
+    with the door that isn't there in the middle (cell 13). Its centre is
+    pinned to the middle of the screen and the grid tilts around that point.
+    The cell grows with the wider of the two screen sides, so the grid always
+    runs off every edge.
+  */
+  main {
+    --cell: max(clamp(310px, 42vh, 400px), 22vw); --gap: calc(var(--cell) * .07); --r: calc(var(--cell) * .05);
+    --c: calc(2 * (var(--cell) + var(--gap)) + var(--cell) / 2);
+    position: relative; height: 100dvh; overflow: hidden; color: var(--ink);
+    background: var(--bg) center/cover no-repeat;
+  }
+  .doors {
+    position: absolute; left: 50%; top: 52%;
+    display: grid; grid-template-columns: repeat(5, var(--cell)); gap: var(--gap);
+    transform-origin: var(--c) var(--c);
+    transform: translate(calc(-1 * var(--c)), calc(-1 * var(--c))) rotate(-3.5deg);
+  }
+  .cell {
+    position: relative; width: var(--cell); aspect-ratio: 1; padding: 0; border: 0; background: none;
+    cursor: pointer; filter: drop-shadow(0 10px 24px rgb(0 0 0/.22)); transition: transform .2s;
+  }
+  .cell:not(.missing):hover { transform: scale(1.03); }
+  .cell.playing { z-index: 4; } /* above the 404, so its tooltip is never under the frosted glass */
+  .cover { position: absolute; inset: 0; overflow: hidden; border-radius: var(--r); }
+  .cover span {
+    position: absolute; inset: -16px; background: #d4d4d8 center/cover no-repeat;
+    filter: blur(18px) saturate(.7); transition: filter .25s;
+  }
+  /* Only the playing cover is sharp, as on the landing page. */
+  .cell.playing .cover { outline: 3px solid var(--ring); outline-offset: -3px; }
+  .cell.playing .cover span { filter: none; inset: 0; }
+  .num {
+    position: absolute; right: calc(var(--cell) * .06); bottom: calc(var(--cell) * .03); z-index: 1;
+    font-size: calc(var(--cell) * .15); font-weight: 700; color: #f4f4f5; text-shadow: 2px 2px 0 #000;
+  }
+
+  /* The door that isn't there: a dashed outline, and the message where a cover would be. */
+  .cell.missing { z-index: 3; cursor: default; transform: scale(1.04); filter: drop-shadow(0 18px 40px rgb(0 0 0/.3)); }
+  .cell.missing .cover {
+    border: 2.5px dashed var(--hollow); background: var(--hollow-bg);
+    box-shadow: inset 0 4px 18px rgb(0 0 0/.18);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  .message {
+    position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: calc(var(--cell) * .03); text-align: center;
+  }
+  .message .code { font-size: calc(var(--cell) * .3); line-height: .9; font-weight: 700; letter-spacing: -.03em; }
+  .message h1 { font-size: calc(var(--cell) * .075); line-height: 1.1; font-weight: 300; color: var(--body); margin-bottom: calc(var(--cell) * .04); }
+  .cta {
+    border-radius: 999px; padding: .7em 1.3em; font-size: calc(var(--cell) * .046); font-weight: 500; text-decoration: none;
+    background: var(--cta-bg); color: var(--cta-ink); box-shadow: 0 6px 20px rgb(0 0 0/.18);
+  }
+  .cta:hover { opacity: .9; }
+
+  /* One tooltip at a time: on the playing Day, or on the 404 while nothing plays. */
+  .tip-arrow, .tip {
+    position: absolute; left: 50%; z-index: 4; transform-origin: 50% 120%;
+    animation: tipPop .34s cubic-bezier(.2,1.5,.4,1) both;
+  }
+  .missing .tip-arrow, .missing .tip { animation-delay: .7s; }
+  .tip-arrow { bottom: calc(100% + var(--cell) * .03); width: calc(var(--cell) * .04); height: calc(var(--cell) * .04); border-radius: 1px; background: #18181b; rotate: 45deg; }
+  .tip {
+    bottom: calc(100% + var(--cell) * .045); display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: .45em 1em; border-radius: .6em; font-size: calc(var(--cell) * .065);
+    background: #18181b; color: #fafafa; white-space: nowrap;
+    box-shadow: 0 10px 26px rgb(0 0 0/.38);
+  }
+  .tip small { font-family: ui-monospace, Menlo, monospace; font-size: .5em; letter-spacing: .14em; text-transform: uppercase; color: rgb(255 255 255/.55); }
+  .tip b { font-size: 1em; line-height: 1.15; font-weight: 500; }
+
+  /* Edges fall away into the backdrop, so the eye lands on the middle. */
+  .vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(var(--scrim), transparent 150px),
+      radial-gradient(ellipse 75% 70% at 50% 52%, transparent 55%, color-mix(in srgb, var(--scrim) 70%, transparent));
+  }
+
+  header {
+    position: absolute; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; justify-content: space-between;
+    padding: 24px 32px; pointer-events: none;
+  }
+  header > * { pointer-events: auto; }
+  .wordmark {
+    font-family: "Luthon Southard Script"; font-style: italic; font-weight: 300;
+    font-size: 44px; line-height: 1; text-decoration: none;
+    text-shadow: 0 .5px 0 currentColor, .5px 0 0 currentColor;
+  }
+  .right { display: flex; align-items: center; gap: 20px; }
+  .signin { font-size: 14px; font-weight: 500; color: var(--muted); text-decoration: none; }
+
+  /* The Variant switch: which of each Day's two Tracks plays, and the page's mood with it.
+     Stand-in for the Calendar's own pill (DiscoBall / Peace icons). */
+  .variant {
+    display: flex; gap: 2px; padding: 2px; border-radius: 999px;
+    background: color-mix(in srgb, var(--scrim) 80%, transparent); box-shadow: 0 2px 10px rgb(0 0 0/.22);
+  }
+  .variant button {
+    border: 0; border-radius: 999px; padding: 6px 16px; cursor: pointer; background: transparent;
+    font-size: 15px; line-height: 1; opacity: .45;
+  }
+  .variant button { color: var(--ink); }
+  .variant button[aria-pressed="true"] { background: var(--cta-bg); color: var(--cta-ink); opacity: 1; }
+
+  .player { position: fixed; width: 0; height: 0; overflow: hidden; }
+
+  @media (max-width: 640px) {
+    main { --cell: 82vw; }
+    header { padding: 20px; }
+    .signin { display: none; }
+    .wordmark { font-size: 36px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tip, .tip-arrow { animation: none; transform: translateX(-50%); }
+  }
+</style>
+</head>
+<body>
+<main class="light" id="page">
+  <div class="doors" id="doors"></div>
+  <div class="vignette"></div>
+
+  <header>
+    <a class="wordmark" href="/">Advent Delights</a>
+    <div class="right">
+      <a class="signin" href="/sign-in">Sign in</a>
+      <div class="variant" role="group" aria-label="Variant">
+        <button data-variant="light" aria-pressed="true" aria-label="Light">☮︎</button>
+        <button data-variant="heavy" aria-pressed="false" aria-label="Heavy">🪩</button>
+      </div>
+    </div>
+  </header>
+</main>
+<div class="player" id="player"></div>
+
+<script type="module">
+  const youtubeId = (url) => url.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)?.[1];
+
+  // Twenty-four Days dealt at random from the pool; the 404 takes the middle cell.
+  const pool = (await (await fetch('/src/app/peek-pool.json')).json())
+    .map((d) => ({ by: d.by, light: youtubeId(d.light.url), heavy: youtubeId(d.heavy.url) }))
+    .filter((d) => d.light && d.heavy);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const days = Array.from({ length: 24 }, (_, i) => pool[i % pool.length]);
+  const MIDDLE = 12;
+
+  let variant = 'light';
+  let playing = null; // index into days
+
+  const tip = (label, name) =>
+    `<span class="tip-arrow"></span><span class="tip"><small>${label}</small><b>${name}</b></span>`;
+
+  function render() {
+    document.getElementById('doors').innerHTML = Array.from({ length: 25 }, (_, cell) => {
+      if (cell === MIDDLE)
+        return `<div class="cell missing">
+          <span class="cover"></span>
+          <div class="message">
+            <span class="code" aria-hidden="true">404</span>
+            <h1>Not found</h1>
+            <a class="cta" href="/">Go home</a>
+          </div>
+          ${playing === null ? tip('selected by', 'nobody') : ''}
+        </div>`;
+      const i = cell < MIDDLE ? cell : cell - 1;
+      const on = i === playing;
+      return `<button class="cell${on ? ' playing' : ''}" data-day="${i}" aria-label="Day ${i + 1}, by ${days[i].by}${on ? ', playing' : ''}">
+        <span class="cover"><span style="background-image:url(https://i.ytimg.com/vi/${days[i][variant]}/mqdefault.jpg)"></span></span>
+        <span class="num">${i + 1}</span>
+        ${on ? tip('selected by', days[i].by) : ''}
+      </button>`;
+    }).join('');
+  }
+
+  // A hidden player, as the landing page has; clicking the playing Day again stops it.
+  function play() {
+    document.getElementById('player').innerHTML = playing === null ? '' :
+      `<iframe allow="autoplay" src="https://www.youtube.com/embed/${days[playing][variant]}?autoplay=1"></iframe>`;
+    render();
+  }
+
+  document.getElementById('doors').addEventListener('click', (e) => {
+    const cell = e.target.closest('[data-day]');
+    if (!cell) return;
+    const i = Number(cell.dataset.day);
+    playing = playing === i ? null : i;
+    play();
+  });
+
+  document.querySelectorAll('[data-variant]').forEach((b) =>
+    b.addEventListener('click', () => {
+      variant = b.dataset.variant;
+      document.getElementById('page').className = variant;
+      document.querySelectorAll('[data-variant]').forEach((o) => o.setAttribute('aria-pressed', o === b));
+      play(); // the playing Day switches to its other Track, as on a Calendar
+    }),
+  );
+
+  render();
+</script>
+</body>
+</html>
