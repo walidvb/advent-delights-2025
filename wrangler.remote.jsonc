@@ -1,0 +1,16 @@
+// Bindings for `pnpm dev:remote`: a local copy of the deployed D1 database
+// (see scripts/pull-remote.sh) and the deployed cover bucket, reached through
+// Cloudflare. Needs `wrangler login`. Database writes stay in the copy.
+{
+  "name": "advent-delights-25",
+  "compatibility_date": "2025-11-30",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "advent",
+      "database_id": "329ea00c-498c-4248-b2e0-b7a58a5e3522"
+    }
+  ],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "advent-covers", "remote": true }]
+}

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { SITE_URL } from '@/lib/site';
 import './globals.css';
+import { PlayerProvider } from './GlobalPlayer';
 
 const img = `${SITE_URL}/og-image.png`;
 
@@ -38,7 +39,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`antialiased`}>{children}</body>
+      <body className={`antialiased`}>
+        <PlayerProvider>{children}</PlayerProvider>
+      </body>
     </html>
   );
 }

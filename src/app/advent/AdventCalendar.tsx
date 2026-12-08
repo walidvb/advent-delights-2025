@@ -1,11 +1,12 @@
 'use client';
 
 import { useState, useCallback, useMemo } from 'react';
+import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { Header, type CalendarIdentityCopy } from './Header';
 import { CalendarGrid } from './CalendarGrid';
 import { DetailsCard } from './DetailsCard';
-import { Player } from './Player';
+import { queueItem, usePlayer } from '../GlobalPlayer';
 import { MobileHero } from './MobileHero';
 import { Day, Contributor } from './types';
 import { useAdventDay } from './AdventDayContext';
@@ -22,17 +23,12 @@ interface AdventCalendarProps {
 }
 
 export function AdventCalendar({ span, days, contributors, identity }: AdventCalendarProps) {
-  const {
-    currentDayIndex,
-    variant,
-    openedIndices,
-    addOpenedIndex,
-    mood,
-    shuffleEnabled,
-    setShuffleEnabled,
-  } = useAdventDay();
-  const [playingIndex, setPlayingIndex] = useState<number | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const { slug, currentDayIndex, variant, openedIndices, addOpenedIndex, mood } = useAdventDay();
+  const player = usePlayer();
+  // What the shared player has on, if it is one of this Calendar's Days.
+  const playingIndex =
+    player.current?.calendar.slug === slug ? player.current.calendar.day - 1 : null;
+  const isPlaying = player.playing;
   const [hoveredDay, setHoveredDay] = useState<Day | null>(null);
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
   // The Day shown large above the grid on a phone: today's, on arrival, or
@@ -44,11 +40,6 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
 
   const openedSet = useMemo(() => new Set(openedIndices), [openedIndices]);
 
-  // Sort opened indices to navigate through them in order
-  const sortedOpenedIndices = useMemo(() => {
-    return [...openedIndices].sort((a, b) => a - b);
-  }, [openedIndices]);
-
   const handleReveal = useCallback(
     (index: number) => {
       addOpenedIndex(index);
@@ -56,80 +47,21 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
     [addOpenedIndex]
   );
 
+  // Starts the Day at `index` with the opened Days, in order, queued behind it.
   const handlePlay = useCallback(
     (index: number) => {
-      if (playingIndex === index) {
-        setIsPlaying(!isPlaying);
-      } else {
-        setPlayingIndex(index);
-        setIsPlaying(true);
-        // addRevealedIndex(index);
-      }
+      if (playingIndex === index) return player.toggle();
+      const indices = [...new Set([...openedIndices, index])].sort((a, b) => a - b);
+      const queue = indices.flatMap((i) => {
+        const day = days.find((d) => d.dayIndex === i);
+        const item = day && queueItem({ slug, name: identity.name }, day, variant);
+        return item ? [item] : [];
+      });
+      const at = queue.findIndex((item) => item.calendar.day - 1 === index);
+      if (at >= 0) player.play(queue, at);
     },
-    [playingIndex, isPlaying]
+    [playingIndex, player, openedIndices, days, slug, identity.name, variant]
   );
-
-  const handlePlayPause = useCallback(() => {
-    setIsPlaying(!isPlaying);
-  }, [isPlaying]);
-
-  const handleNext = useCallback(() => {
-    if (playingIndex === null || sortedOpenedIndices.length === 0) return;
-
-    if (shuffleEnabled) {
-      const availableIndices = sortedOpenedIndices.filter(
-        (i) => i !== playingIndex
-      );
-      if (availableIndices.length > 0) {
-        const randomIndex =
-          availableIndices[Math.floor(Math.random() * availableIndices.length)];
-        setPlayingIndex(randomIndex);
-      } else {
-        setPlayingIndex(sortedOpenedIndices[0]);
-      }
-    } else {
-      const currentPos = sortedOpenedIndices.indexOf(playingIndex);
-      if (currentPos === -1) {
-        setPlayingIndex(sortedOpenedIndices[0]);
-      } else {
-        const isLastTrack = currentPos === sortedOpenedIndices.length - 1;
-        if (isLastTrack) {
-          setShuffleEnabled(true);
-          const availableIndices = sortedOpenedIndices.filter(
-            (i) => i !== playingIndex
-          );
-          if (availableIndices.length > 0) {
-            const randomIndex =
-              availableIndices[
-                Math.floor(Math.random() * availableIndices.length)
-              ];
-            setPlayingIndex(randomIndex);
-          } else {
-            setPlayingIndex(sortedOpenedIndices[0]);
-          }
-        } else {
-          const nextPos = currentPos + 1;
-          setPlayingIndex(sortedOpenedIndices[nextPos]);
-        }
-      }
-    }
-    setIsPlaying(true);
-  }, [playingIndex, sortedOpenedIndices, shuffleEnabled, setShuffleEnabled]);
-
-  const handlePrevious = useCallback(() => {
-    if (playingIndex === null || sortedOpenedIndices.length === 0) return;
-
-    const currentPos = sortedOpenedIndices.indexOf(playingIndex);
-    if (currentPos === -1) {
-      setPlayingIndex(sortedOpenedIndices[sortedOpenedIndices.length - 1]);
-    } else {
-      const prevPos =
-        (currentPos - 1 + sortedOpenedIndices.length) %
-        sortedOpenedIndices.length;
-      setPlayingIndex(sortedOpenedIndices[prevPos]);
-    }
-    setIsPlaying(true);
-  }, [playingIndex, sortedOpenedIndices]);
 
   const handleHover = useCallback(
     (day: Day | null, event: React.MouseEvent | null) => {
@@ -169,13 +101,8 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
     }
   }, [hoveredDay, handlePlay]);
 
-  const currentDay =
-    playingIndex !== null
-      ? days.find((d) => d.dayIndex === playingIndex) || null
-      : null;
-
   return (
-    <div className="relative min-h-screen pb-64 md:pb-24">
+    <div className="relative flex min-h-screen flex-col">
       <AnimatePresence>
         <motion.div
           key={mood}
@@ -225,13 +152,21 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
         mobileDay={isInfoOpen ? selectedDay : null}
         onCloseMobile={() => setIsInfoOpen(false)}
       />
-      <Player
-        day={currentDay}
-        isPlaying={isPlaying}
-        onPlayPause={handlePlayPause}
-        onNext={handleNext}
-        onPrevious={handlePrevious}
-      />
+      <footer
+        className={`mt-auto flex items-center justify-between border-t px-6 py-3.5 backdrop-blur-[6px] lg:px-10 ${
+          mood === 'light' ? 'border-zinc-200 bg-white/95 text-zinc-500' : 'border-white/10 bg-zinc-900/75 text-zinc-400'
+        }`}
+      >
+        <span className="text-[13px]">
+          Want your own?{' '}
+          <Link href="/dashboard/new" className="text-teal-600 hover:text-teal-700">
+            this way
+          </Link>
+        </span>
+        <span className="hidden text-xs sm:block">
+          Made in 2025, with <span className="text-red-500">🩶</span> by Aline &amp; Walid
+        </span>
+      </footer>
     </div>
   );
 }

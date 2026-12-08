@@ -23,8 +23,6 @@ interface AdventDayContextValue {
   mood: Mood;
   openedIndices: number[];
   addOpenedIndex: (index: number) => void;
-  shuffleEnabled: boolean;
-  setShuffleEnabled: (enabled: boolean) => void;
 }
 
 const AdventDayContext = createContext<AdventDayContextValue | undefined>(
@@ -51,7 +49,6 @@ export function AdventDayProvider({
   const prefersDark = usePrefersDark();
   const mood: Mood =
     variant === 'heavy' || (variant === 'track' && prefersDark) ? 'dark' : 'light';
-  const [shuffleEnabled, setShuffleEnabled] = useState(false);
   // Keyed by Slug so that following two Calendars keeps two sets of progress,
   // and within that by Variant, since each Variant's Days are opened apart.
   const [openedIndicesMap, setOpenedIndicesMap] = useLocalStorage<
@@ -95,8 +92,6 @@ export function AdventDayProvider({
       mood,
       openedIndices,
       addOpenedIndex,
-      shuffleEnabled,
-      setShuffleEnabled,
     }),
     [
       calendar.slug,
@@ -107,7 +102,6 @@ export function AdventDayProvider({
       mood,
       openedIndices,
       addOpenedIndex,
-      shuffleEnabled,
     ]
   );
 
