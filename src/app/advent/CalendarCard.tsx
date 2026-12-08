@@ -13,6 +13,9 @@ import { MaskedCover } from './MaskedCover';
 interface CalendarCardProps {
   day: Day;
   isRevealed: boolean;
+  /** The shared player has this Day on. */
+  isCurrent: boolean;
+  /** The shared player is playing, rather than paused. */
   isPlaying: boolean;
   /** Shown large in the hero above the grid, on a phone. */
   isSelected: boolean;
@@ -29,6 +32,7 @@ interface CalendarCardProps {
 export function CalendarCard({
   day,
   isRevealed,
+  isCurrent,
   isPlaying,
   isSelected,
   onReveal,
@@ -248,7 +252,7 @@ export function CalendarCard({
         {dayDate(span, day.dayIndex + 1).getDate()}
       </div>
 
-      {!isInactive && isRevealed && (
+      {!isInactive && isRevealed && isCurrent && (
         <button
           onClick={handlePlayClick}
           className="absolute bottom-2 left-2 hidden md:flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-zinc-900 shadow-md transition-transform hover:scale-110"

@@ -10,7 +10,10 @@ interface CalendarGridProps {
   span: Span;
   days: Day[];
   revealedIndices: Set<number>;
+  /** The Day the shared player has on, if it is one of these. */
   playingIndex: number | null;
+  /** Whether the shared player is playing, rather than paused. */
+  isPlaying: boolean;
   selectedIndex: number;
   onReveal: (index: number) => void;
   onPlay: (index: number, how: Extract<PlayStart, 'click' | 'open'>) => void;
@@ -24,6 +27,7 @@ export function CalendarGrid({
   days,
   revealedIndices,
   playingIndex,
+  isPlaying,
   selectedIndex,
   onReveal,
   onPlay,
@@ -42,7 +46,8 @@ export function CalendarGrid({
             key={day.dayIndex}
             day={day}
             isRevealed={revealedIndices.has(day.dayIndex)}
-            isPlaying={playingIndex === day.dayIndex}
+            isCurrent={playingIndex === day.dayIndex}
+            isPlaying={isPlaying}
             isSelected={selectedIndex === day.dayIndex}
             onReveal={() => onReveal(day.dayIndex)}
             onPlay={(how) => onPlay(day.dayIndex, how)}

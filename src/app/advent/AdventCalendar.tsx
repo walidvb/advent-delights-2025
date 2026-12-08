@@ -26,9 +26,11 @@ interface AdventCalendarProps {
 export function AdventCalendar({ span, days, contributors, identity }: AdventCalendarProps) {
   const { slug, currentDayIndex, variant, openedIndices, addOpenedIndex, mood } = useAdventDay();
   const player = usePlayer();
-  // What the shared player has on, if it is one of this Calendar's Days.
+  // What the shared player has on, if it is one of this Calendar's Days in the Variant shown.
   const playingIndex =
-    player.current?.calendar.slug === slug ? player.current.calendar.day - 1 : null;
+    player.current?.calendar.slug === slug && player.current.calendar.variant === variant
+      ? player.current.calendar.day - 1
+      : null;
   const isPlaying = player.playing;
   const [hoveredDay, setHoveredDay] = useState<Day | null>(null);
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
@@ -150,6 +152,7 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
         days={days}
         revealedIndices={openedSet}
         playingIndex={playingIndex}
+        isPlaying={isPlaying}
         selectedIndex={selectedIndex}
         onReveal={handleReveal}
         onPlay={handlePlay}
