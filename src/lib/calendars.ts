@@ -220,7 +220,7 @@ export async function listCalendars(curatorId: string): Promise<CalendarWithCoun
          left join submissions s on s.calendar_id = c.id
         where c.curator_id = ?1
         group by c.id
-        order by c.created_at`,
+        order by c.created_at desc`,
     )
     .bind(curatorId)
     .all<Omit<CalendarWithCount, 'participants' | 'movableCount'>>();

@@ -4,19 +4,16 @@ import { setStartModeAction } from './actions';
 /**
  * Where a Calendar's Days start: Advent Sunday or the 1st of December. Both
  * end on the 24th. Two buttons, the current one pressed; the other changes the
- * start, keeping every Submission on its date. Shared by the Curator's settings
- * and the Admin list, and sends each back where it came from.
+ * start, keeping every Submission on its date.
  *
  * Nothing for a Calendar from before 2026, which has no choice of start.
  */
 export function StartModeToggle({
   calendarId,
   span,
-  from,
 }: {
   calendarId: string;
   span: Span;
-  from: 'admin' | 'calendar';
 }) {
   if (!hasChoosableStart(span)) return null;
   const modes = Object.keys(START_MODES) as StartMode[];
@@ -27,7 +24,7 @@ export function StartModeToggle({
         {modes.map((mode) => {
           const current = mode === span.start_mode;
           return (
-            <form key={mode} action={setStartModeAction.bind(null, calendarId, mode, from)}>
+            <form key={mode} action={setStartModeAction.bind(null, calendarId, mode)}>
               <button
                 type="submit"
                 role="radio"
