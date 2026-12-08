@@ -44,6 +44,12 @@ export default async function AdminPage() {
                 </span>
               </div>
               <div className="flex shrink-0 gap-2">
+                <Link
+                  href={`/dashboard/calendar/${calendar.id}`}
+                  className="rounded-full border border-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+                >
+                  Manage
+                </Link>
                 <form action={refreshCalendarAction.bind(null, calendar.id)}>
                   <button
                     type="submit"
