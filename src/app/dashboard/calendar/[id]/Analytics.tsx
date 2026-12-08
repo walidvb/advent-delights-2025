@@ -1,11 +1,11 @@
 import type { Bar, CalendarAnalytics } from '@/lib/analytics';
 import type { PlayStart } from '@/lib/track';
 
-const card =
+export const card =
   'flex flex-col gap-3 rounded-2xl border border-white/70 bg-white/95 p-5 shadow-[0_1px_2px_rgba(0,0,0,.04),0_8px_24px_rgba(0,0,0,.06)]';
-const heading = 'font-mono text-[11px] uppercase tracking-wide text-zinc-400';
+export const heading = 'font-mono text-[11px] uppercase tracking-wide text-zinc-400';
 
-const SOURCE_NAMES: Record<string, string> = {
+export const SOURCE_NAMES: Record<string, string> = {
   instagram: 'Instagram',
   threads: 'Threads',
   facebook: 'Facebook',
@@ -122,12 +122,12 @@ export function Analytics({
 }
 
 /** "2026-12-08" as "Dec 8". */
-function shortDate(iso: string) {
+export function shortDate(iso: string) {
   return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 /** Vertical bars, one per label, oldest or lowest first. */
-function Columns({ bars, unit, everyNth = 1 }: { bars: Bar[]; unit: string; everyNth?: number }) {
+export function Columns({ bars, unit, everyNth = 1 }: { bars: Bar[]; unit: string; everyNth?: number }) {
   const max = Math.max(1, ...bars.map((b) => b.count));
   const labelEvery = Math.max(everyNth, Math.ceil(bars.length / 12));
   return (
@@ -158,7 +158,7 @@ function Columns({ bars, unit, everyNth = 1 }: { bars: Bar[]; unit: string; ever
 }
 
 /** Horizontal bars, largest first, each labelled with its count. */
-function Rows({ bars }: { bars: Bar[] }) {
+export function Rows({ bars }: { bars: Bar[] }) {
   if (bars.length === 0) return <p className="text-sm text-zinc-500">Nothing yet.</p>;
   const max = Math.max(1, ...bars.map((b) => b.count));
   return (
