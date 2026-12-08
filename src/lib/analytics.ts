@@ -23,6 +23,8 @@ export type IncomingEvent = {
   detail?: string;
   /** `document.referrer`. */
   ref?: string;
+  /** Sent from the home page rather than the Calendar's own. */
+  home?: boolean;
   /** The viewer's local hour. */
   hour?: number;
 };
@@ -122,7 +124,7 @@ export async function recordEvent(event: IncomingEvent, request: Request, viewer
       day,
       VARIANTS.includes(event.variant ?? '') ? event.variant! : null,
       String(event.detail ?? '').slice(0, 100),
-      sourceOf(String(event.ref ?? ''), userAgent, new URL(request.url).hostname),
+      event.home === true ? 'home' : sourceOf(String(event.ref ?? ''), userAgent, new URL(request.url).hostname),
       deviceOf(userAgent),
       typeof cf?.country === 'string' ? cf.country : '',
       hour,
@@ -152,7 +154,7 @@ export type CalendarAnalytics = {
   days: { day: number; opens: number; chosen: number; auto: number }[];
   /** Plays by how they started. */
   playHow: Bar[];
-  /** Views by the viewer's local hour, 0–23. */
+  /** Visitors by their own local hour, 0–23. */
   hours: Bar[];
   devices: Bar[];
   countries: Bar[];
@@ -171,7 +173,7 @@ export async function getAnalytics(calendarId: string): Promise<CalendarAnalytic
   const [totals, byDate, sources, days, playHow, hours, devices, countries] = await Promise.all([
     all<Omit<CalendarAnalytics, 'byDate' | 'sources' | 'days' | 'playHow' | 'hours' | 'devices' | 'countries'>>(
       `select count(*) filter (where kind = 'view') as views,
-              count(distinct case when kind = 'view' then ${visitor} end) as visitors,
+              count(distinct case when kind != 'submit_view' then ${visitor} end) as visitors,
               count(*) filter (where kind = 'open') as opens,
               count(*) filter (where kind = 'play') as plays,
               count(*) filter (where kind = 'open' and detail = 'late') as lateOpens,
@@ -181,12 +183,12 @@ export async function getAnalytics(calendarId: string): Promise<CalendarAnalytic
     ),
     all<Bar>(
       `select date(at / 1000, 'unixepoch') as label, count(distinct visitor) as count
-         from events where calendar_id = ?1 and kind = 'view'
+         from events where calendar_id = ?1 and kind != 'submit_view'
         group by label order by label`,
     ),
     all<Bar>(
       `select source as label, count(distinct ${visitor}) as count
-         from events where calendar_id = ?1 and kind = 'view' and source != 'internal'
+         from events where calendar_id = ?1 and kind != 'submit_view' and source != 'internal'
         group by label order by count desc limit 8`,
     ),
     all<CalendarAnalytics['days'][number]>(
@@ -203,18 +205,18 @@ export async function getAnalytics(calendarId: string): Promise<CalendarAnalytic
         group by label order by count desc`,
     ),
     all<Bar>(
-      `select hour as label, count(*) as count
-         from events where calendar_id = ?1 and kind = 'view' and hour is not null
+      `select hour as label, count(distinct ${visitor}) as count
+         from events where calendar_id = ?1 and kind != 'submit_view' and hour is not null
         group by hour`,
     ),
     all<Bar>(
       `select device as label, count(distinct ${visitor}) as count
-         from events where calendar_id = ?1 and kind = 'view'
+         from events where calendar_id = ?1 and kind != 'submit_view'
         group by label order by count desc`,
     ),
     all<Bar>(
       `select country as label, count(distinct ${visitor}) as count
-         from events where calendar_id = ?1 and kind = 'view' and country != ''
+         from events where calendar_id = ?1 and kind != 'submit_view' and country != ''
         group by label order by count desc limit 6`,
     ),
   ]);

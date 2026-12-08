@@ -1,6 +1,6 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { notFound } from 'next/navigation';
-import { isArchived, type StartMode } from '@/app/advent/reveal';
+import type { StartMode } from '@/app/advent/reveal';
 import { getCurator } from './auth';
 import { purgeCalendarPayload } from './calendar-payload';
 
@@ -46,7 +46,7 @@ export async function listAllCalendars(): Promise<AdminCalendar[]> {
       .prepare(
         `select c.id, c.name, c.year, c.start_mode, c.slug, c.self_filled as selfFilled, cu.email as curatorEmail
            from calendars c join curators cu on cu.id = c.curator_id
-          order by c.year desc, c.created_at desc`,
+          order by c.created_at desc`,
       )
       .all<Omit<AdminCalendar, 'claims' | 'selfFilled'> & { selfFilled: number }>(),
     database
@@ -102,48 +102,4 @@ export async function refreshCalendar(id: string): Promise<void> {
     .bind(id)
     .first<{ slug: string }>();
   if (calendar) await purgeCalendarPayload(calendar.slug);
-}
-
-/**
- * Removes the Submission on one Day of a Calendar that is not yet an Archive.
- * Archived Days are left alone — the Calendar is finished.
- */
-export async function deleteSubmission(calendarId: string, day: number): Promise<void> {
-  await requireAdmin();
-  const database = await db();
-  const calendar = await database
-    .prepare('select slug, year, start_mode from calendars where id = ?1')
-    .bind(calendarId)
-    .first<{ slug: string; year: number; start_mode: StartMode }>();
-  if (!calendar || isArchived(calendar, new Date())) return;
-
-  await database.batch([
-    database
-      .prepare(
-        'delete from tracks where submission_id in (select id from submissions where calendar_id = ?1 and day = ?2)',
-      )
-      .bind(calendarId, day),
-    database.prepare('delete from submissions where calendar_id = ?1 and day = ?2').bind(calendarId, day),
-  ]);
-
-  await purgeCalendarPayload(calendar.slug);
-}
-
-/**
- * Turns a Calendar's self-filled flag on or off, whoever curates it. Purges
- * the payload, which drops its credits while the flag is on.
- */
-export async function setSelfFilled(id: string, selfFilled: boolean): Promise<void> {
-  await requireAdmin();
-  const database = await db();
-  const calendar = await database
-    .prepare('select slug from calendars where id = ?1')
-    .bind(id)
-    .first<{ slug: string }>();
-  if (!calendar) return;
-  await database
-    .prepare('update calendars set self_filled = ?2 where id = ?1')
-    .bind(id, selfFilled ? 1 : 0)
-    .run();
-  await purgeCalendarPayload(calendar.slug);
 }

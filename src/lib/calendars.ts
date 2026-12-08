@@ -1,5 +1,5 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
-import { compactionMoves, upcomingDays, type StartMode } from '@/app/advent/reveal';
+import { compactionMoves, daysInCalendar, upcomingDays, type StartMode } from '@/app/advent/reveal';
 import { purgeCalendarPayload } from './calendar-payload';
 
 /**
@@ -211,6 +211,24 @@ export async function createCalendar(
   return slug;
 }
 
+/**
+ * Slugs of the Public Calendars at least half filled, newest year first. An
+ * empty one has nothing to play and a mostly bare one reads as abandoned.
+ */
+export async function listActiveCalendarSlugs(): Promise<string[]> {
+  const { results } = await (await db())
+    .prepare(
+      `select c.slug, c.year, c.start_mode, count(s.id) as claimed
+         from calendars c
+         join submissions s on s.calendar_id = c.id
+        where c.is_public = 1
+        group by c.id
+        order by c.year desc, c.created_at`,
+    )
+    .all<{ slug: string; year: number; start_mode: StartMode; claimed: number }>();
+  return results.filter((c) => c.claimed * 2 >= daysInCalendar(c)).map((c) => c.slug);
+}
+
 export async function listCalendars(curatorId: string): Promise<CalendarWithCount[]> {
   const { results } = await (await db())
     .prepare(
@@ -220,7 +238,7 @@ export async function listCalendars(curatorId: string): Promise<CalendarWithCoun
          left join submissions s on s.calendar_id = c.id
         where c.curator_id = ?1
         group by c.id
-        order by c.created_at`,
+        order by c.created_at desc`,
     )
     .bind(curatorId)
     .all<Omit<CalendarWithCount, 'participants' | 'movableCount'>>();

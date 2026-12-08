@@ -33,5 +33,9 @@ export default withSentryConfig(nextConfig, {
   silent: !process.env.CI,
 });
 
-// Makes the wrangler.jsonc bindings (DB, BUCKET) available to `next dev`.
-initOpenNextCloudflareForDev();
+// Makes the wrangler.jsonc bindings (DB, BUCKET) available to `next dev`;
+// ADVENT_REMOTE=1 (`pnpm dev:remote`) swaps in a copy of the deployed database
+// and the deployed bucket.
+initOpenNextCloudflareForDev(
+  process.env.ADVENT_REMOTE ? { configPath: 'wrangler.remote.jsonc', persist: { path: '.wrangler/remote-copy/v3' } } : undefined,
+);

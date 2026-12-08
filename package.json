@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/build-peek-pool.mjs --local && next dev",
+    "pull:remote": "scripts/pull-remote.sh",
+    "dev:remote": "ADVENT_REMOTE=1 next dev",
     "build": "opennextjs-cloudflare build",
     "build:next": "node scripts/build-peek-pool.mjs && next build",
     "start": "next start",

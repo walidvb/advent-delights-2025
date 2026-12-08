@@ -13,6 +13,7 @@ const SOURCE_NAMES: Record<string, string> = {
   x: 'X',
   whatsapp: 'WhatsApp',
   linktree: 'Linktree',
+  home: 'Advent Delights home page',
   direct: 'Direct or messaging apps',
 };
 
@@ -37,7 +38,7 @@ export function Analytics({
   /** How many Days have a Submission, for the Submit link's funnel. */
   submissions: number;
 }) {
-  if (stats.views === 0 && stats.submitVisitors === 0) {
+  if (stats.visitors === 0 && stats.submitVisitors === 0) {
     return (
       <section className={card}>
         <span className={heading}>Analytics</span>
@@ -69,8 +70,9 @@ export function Analytics({
           ))}
         </dl>
         <p className="text-xs text-zinc-500">
-          No cookies, nothing personal kept. A visitor is counted once per date, so someone who comes
-          back on three dates counts three times. Nothing you or an Admin do while signed in is counted.
+          No cookies, nothing personal kept. A visitor is anyone who opened this calendar, or one of
+          its doors on the home page, counted once per date: someone who comes back on three dates
+          counts three times. Page views are visits to the calendar&apos;s own page. Nothing you or an Admin do while signed in is counted.
           A door counts as opened once per browser, the first time.
           &ldquo;Opened late&rdquo; is doors opened after the date they revealed on.
         </p>
@@ -106,7 +108,7 @@ export function Analytics({
 
         <div className={card}>
           <span className={heading}>Time of day (visitor&apos;s own clock)</span>
-          <Columns bars={stats.hours.map((b) => ({ ...b, label: `${b.label}:00` }))} unit="views" everyNth={6} />
+          <Columns bars={stats.hours.map((b) => ({ ...b, label: `${b.label}:00` }))} unit="visitors" everyNth={6} />
         </div>
 
         <div className={card}>

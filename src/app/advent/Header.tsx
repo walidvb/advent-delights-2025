@@ -109,7 +109,7 @@ export function Header({ identity }: { identity: CalendarIdentityCopy }) {
       <Link
         href="/"
         className={cn(
-          'justify-self-end font-title text-2xl font-light italic whitespace-nowrap select-none md:col-start-3 md:text-3xl',
+          'justify-self-end font-title text-4xl font-light italic whitespace-nowrap select-none md:col-start-3 md:text-5xl',
           ink,
         )}
         style={scriptShadow}

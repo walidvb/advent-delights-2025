@@ -24,6 +24,8 @@ export function track(
       kind,
       ...event,
       ref: document.referrer,
+      // Doors and the player on the home page act for a Calendar from there.
+      home: location.pathname === '/',
       hour: new Date().getHours(),
     }),
   );
