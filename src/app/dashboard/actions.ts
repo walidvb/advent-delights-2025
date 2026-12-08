@@ -158,17 +158,16 @@ export async function moveSubmissionAction(
 }
 
 /**
- * Changes where a Calendar's Days start, from the Curator's settings or the
- * Admin list, and goes back to whichever one it came from with the outcome.
+ * Changes where a Calendar's Days start, and goes back to the
+ * Curator's settings with the outcome.
  * Ownership — an Admin's included — is checked inside `changeStartMode`.
  */
-export async function setStartModeAction(calendarId: string, startMode: StartMode, from: 'admin' | 'calendar') {
+export async function setStartModeAction(calendarId: string, startMode: StartMode) {
   const curator = await getCurator();
   if (!curator) redirect('/sign-in');
   const result =
     startMode in START_MODES ? await changeStartMode(calendarId, curator.id, startMode) : 'not-found';
-  const back = from === 'admin' ? '/admin' : `/dashboard/calendar/${calendarId}`;
-  redirect(`${back}?start=${result}`);
+  redirect(`/dashboard/calendar/${calendarId}?start=${result}`);
 }
 
 export async function setPasswordAction(formData: FormData) {
