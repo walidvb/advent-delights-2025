@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { Header, type CalendarIdentityCopy } from './Header';
@@ -12,6 +12,7 @@ import { Day, Contributor } from './types';
 import { useAdventDay } from './AdventDayContext';
 import type { Span } from './reveal';
 import { instagramUrl } from '@/lib/instagram';
+import { track, type PlayStart } from '@/lib/track';
 
 interface AdventCalendarProps {
   span: Span;
@@ -40,6 +41,10 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
 
   const openedSet = useMemo(() => new Set(openedIndices), [openedIndices]);
 
+  useEffect(() => {
+    track(slug, 'view');
+  }, [slug]);
+
   const handleReveal = useCallback(
     (index: number) => {
       addOpenedIndex(index);
@@ -48,8 +53,9 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
   );
 
   // Starts the Day at `index` with the opened Days, in order, queued behind it.
+  // Playing the Day already on pauses or resumes it: not a new play.
   const handlePlay = useCallback(
-    (index: number) => {
+    (index: number, how: Extract<PlayStart, 'click' | 'open'> = 'click') => {
       if (playingIndex === index) return player.toggle();
       const indices = [...new Set([...openedIndices, index])].sort((a, b) => a - b);
       const queue = indices.flatMap((i) => {
@@ -58,7 +64,7 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
         return item ? [item] : [];
       });
       const at = queue.findIndex((item) => item.calendar.day - 1 === index);
-      if (at >= 0) player.play(queue, at);
+      if (at >= 0) player.play(queue, at, how);
     },
     [playingIndex, player, openedIndices, days, slug, identity.name, variant]
   );
@@ -92,7 +98,7 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
   // Opening a door plays what is behind it, if anything is.
   const handleHeroOpen = useCallback(() => {
     handleReveal(selectedIndex);
-    if (selectedDay?.tracks[variant]) handlePlay(selectedIndex);
+    if (selectedDay?.tracks[variant]) handlePlay(selectedIndex, 'open');
   }, [selectedIndex, selectedDay, variant, handleReveal, handlePlay]);
 
   const handleDetailsPlay = useCallback(() => {
@@ -101,8 +107,17 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
     }
   }, [hoveredDay, handlePlay]);
 
+  // Any link that leaves the site: a Contributor's page, a Track's buy link.
+  // The Day is the one whose details are showing, if any.
+  const handleLinkClick = (event: React.MouseEvent) => {
+    const link = (event.target as Element).closest('a');
+    if (!link || link.host === location.host) return;
+    const day = hoveredDay ?? (isInfoOpen ? selectedDay : null);
+    track(slug, 'outbound', { day: day ? day.dayIndex + 1 : undefined, detail: link.host });
+  };
+
   return (
-    <div className="relative flex min-h-screen flex-col">
+    <div className="relative flex min-h-screen flex-col" onClickCapture={handleLinkClick}>
       <AnimatePresence>
         <motion.div
           key={mood}

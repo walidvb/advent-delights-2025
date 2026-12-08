@@ -27,11 +27,11 @@ function hex(bytes: Uint8Array) {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function randomToken() {
+export function randomToken() {
   return hex(crypto.getRandomValues(new Uint8Array(32)));
 }
 
-async function sha256(value: string) {
+export async function sha256(value: string) {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
 }
 

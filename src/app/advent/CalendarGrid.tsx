@@ -1,5 +1,6 @@
 'use client';
 
+import type { PlayStart } from '@/lib/track';
 import { CalendarCard } from './CalendarCard';
 import { gridOffset, type Span } from './reveal';
 import { sweepStep } from './swap-pop';
@@ -12,7 +13,7 @@ interface CalendarGridProps {
   playingIndex: number | null;
   selectedIndex: number;
   onReveal: (index: number) => void;
-  onPlay: (index: number) => void;
+  onPlay: (index: number, how: Extract<PlayStart, 'click' | 'open'>) => void;
   onHover: (day: Day | null, event: React.MouseEvent | null) => void;
   onMobileSelect: (day: Day) => void;
 }
@@ -44,7 +45,7 @@ export function CalendarGrid({
             isPlaying={playingIndex === day.dayIndex}
             isSelected={selectedIndex === day.dayIndex}
             onReveal={() => onReveal(day.dayIndex)}
-            onPlay={() => onPlay(day.dayIndex)}
+            onPlay={(how) => onPlay(day.dayIndex, how)}
             onHover={onHover}
             onMobileSelect={() => onMobileSelect(day)}
             entranceDelay={index * 0.05}

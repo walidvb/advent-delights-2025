@@ -13,6 +13,7 @@ import {
 import { refreshStreamAction } from "./advent/actions"
 import type { Day, TrackVariant } from "./advent/types"
 import { instagramUrl } from "@/lib/instagram"
+import { track, type PlayStart } from "@/lib/track"
 
 /** One Track in a queue, with who chose it and where it sits. */
 export type QueueItem = {
@@ -55,7 +56,7 @@ type PlayerApi = {
   current: QueueItem | null
   playing: boolean
   /** Starts `queue` at `index`; the bar then steps through it. */
-  play: (queue: QueueItem[], index: number) => void
+  play: (queue: QueueItem[], index: number, how: Extract<PlayStart, "click" | "open">) => void
   toggle: () => void
 }
 
@@ -82,27 +83,40 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const current = state ? state.queue[state.index] : null
 
-  const go = (index: number) => {
-    setState((s) => s && { ...s, index })
-    setPlaying(true)
+  // Every Track the bar starts is counted as a play of its Day, with how it started.
+  const countPlay = (item: QueueItem | undefined, how: PlayStart) => {
+    if (item) {
+      track(item.calendar.slug, "play", {
+        day: item.calendar.day,
+        variant: item.calendar.variant,
+        detail: how,
+      })
+    }
   }
 
-  const next = () => {
+  const go = (index: number, how: PlayStart) => {
+    setState((s) => s && { ...s, index })
+    setPlaying(true)
+    countPlay(state?.queue[index], how)
+  }
+
+  const next = (how: Extract<PlayStart, "skip" | "auto">) => {
     if (!state) return
     if (state.index === state.queue.length - 1) setPlaying(false)
-    else go(state.index + 1)
+    else go(state.index + 1, how)
   }
 
   const previous = () => {
-    if (state) go((state.index - 1 + state.queue.length) % state.queue.length)
+    if (state) go((state.index - 1 + state.queue.length) % state.queue.length, "skip")
   }
 
   const api: PlayerApi = {
     current,
     playing,
-    play: (queue, index) => {
+    play: (queue, index, how) => {
       setState({ queue, index })
       setPlaying(true)
+      countPlay(queue[index], how)
     },
     toggle: () => setPlaying((p) => !p),
   }
@@ -148,7 +162,8 @@ function PlayerBar({
   playing: boolean
   onToggle: () => void
   onStop: () => void
-  onNext: () => void
+  /** `auto` when the Track ended or failed, `skip` when the listener asked. */
+  onNext: (how: Extract<PlayStart, "skip" | "auto">) => void
   onPrevious: () => void
   onClose: () => void
 }) {
@@ -188,7 +203,7 @@ function PlayerBar({
       failures.current = 0
       onStop()
     } else {
-      onNext()
+      onNext("auto")
     }
   }
 
@@ -224,7 +239,7 @@ function PlayerBar({
           media={current.media}
           playing={playing}
           onProgress={handleProgress}
-          onEnded={onNext}
+          onEnded={() => onNext("auto")}
           onBuffering={setBuffering}
           onError={handleError}
           refreshStream={() =>
@@ -242,7 +257,19 @@ function PlayerBar({
             alt=""
             className="size-10 shrink-0 rounded object-cover"
           />
-          <div className="flex min-w-0 flex-1 flex-col text-sm sm:w-1/4 sm:flex-none">
+          <div
+            className="flex min-w-0 flex-1 flex-col text-sm sm:w-1/4 sm:flex-none"
+            onClickCapture={(event) => {
+              // A Contributor's page or Instagram: a link that leaves the site.
+              const link = (event.target as Element).closest("a")
+              if (link && link.host !== location.host) {
+                track(current.calendar.slug, "outbound", {
+                  day: current.calendar.day,
+                  detail: link.host,
+                })
+              }
+            }}
+          >
             <span className="truncate font-medium">{current.title}</span>
             <span className="truncate text-zinc-600">
               {current.artist}
@@ -314,7 +341,7 @@ function PlayerBar({
           </button>
           <button
             type="button"
-            onClick={onNext}
+            onClick={() => onNext("skip")}
             aria-label="Next track"
             className="flex size-11 cursor-pointer items-center justify-center rounded-full"
           >

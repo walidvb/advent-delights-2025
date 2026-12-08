@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { useLocalStorage } from 'react-use';
+import { track } from '@/lib/track';
 import { revealedDayCount, type Span } from './reveal';
 import { CalendarIdentity, Mood, TrackVariant } from './types';
 
@@ -45,7 +46,15 @@ export function AdventDayProvider({
     () => revealedDayCount(calendar.span, new Date()) - 1
   );
   const { variants } = calendar;
-  const [variant, setVariant] = useState<TrackVariant>(variants[0] ?? 'light');
+  const [variant, setVariantState] = useState<TrackVariant>(variants[0] ?? 'light');
+  const setVariant = useCallback(
+    (next: TrackVariant) => {
+      if (next === variant) return;
+      setVariantState(next);
+      track(calendar.slug, 'variant', { variant: next });
+    },
+    [calendar.slug, variant]
+  );
   const prefersDark = usePrefersDark();
   const mood: Mood =
     variant === 'heavy' || (variant === 'track' && prefersDark) ? 'dark' : 'light';
@@ -72,13 +81,20 @@ export function AdventDayProvider({
   const addOpenedIndex = useCallback(
     (index: number) => {
       if (!openedIndices.includes(index)) {
+        // Counted once per door, Variant and browser: the first time it opens.
+        // `late` is a door opened after the date it revealed on.
+        track(calendar.slug, 'open', {
+          day: index + 1,
+          variant,
+          detail: index < currentDayIndex ? 'late' : '',
+        });
         setOpenedIndicesMap({
           ...normalizedMap,
           [variant]: [...openedIndices, index],
         });
       }
     },
-    [normalizedMap, openedIndices, variant, setOpenedIndicesMap]
+    [calendar.slug, currentDayIndex, normalizedMap, openedIndices, variant, setOpenedIndicesMap]
   );
 
   const value = useMemo(
@@ -99,6 +115,7 @@ export function AdventDayProvider({
       currentDayIndex,
       variants,
       variant,
+      setVariant,
       mood,
       openedIndices,
       addOpenedIndex,

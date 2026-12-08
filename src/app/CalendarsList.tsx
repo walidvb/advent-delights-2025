@@ -8,6 +8,7 @@ import { dayDateLabel, isArchived, revealedDayCount, type Span } from '@/app/adv
 import { MaskedCover } from '@/app/advent/MaskedCover';
 import type { Day, TrackVariant } from '@/app/advent/types';
 import { queueItem, usePlayer, type QueueItem } from './GlobalPlayer';
+import { track as trackEvent, type PlayStart } from '@/lib/track';
 import { VariantPill } from './PeekGrid';
 import { cn } from '@/lib/utils';
 
@@ -173,8 +174,8 @@ function CalendarDoor({
         : null;
       return item ? [item] : [];
     });
-  const startPlaying = (queue: QueueItem[]) =>
-    track && player.play(queue, queue.findIndex((q) => q.calendar.day === selected));
+  const startPlaying = (queue: QueueItem[], how: Extract<PlayStart, 'click' | 'open'>) =>
+    track && player.play(queue, queue.findIndex((q) => q.calendar.day === selected), how);
 
   const onTrack =
     player.current?.calendar.slug === calendar.slug &&
@@ -184,7 +185,7 @@ function CalendarDoor({
   const onPlay = () => {
     if (!track) return;
     if (onTrack) player.toggle();
-    else startPlaying(queueWith([]));
+    else startPlaying(queueWith([]), 'click');
   };
   // Opening a door grows its window, then marks it opened and starts the Track.
   const onOpen = () => {
@@ -193,7 +194,13 @@ function CalendarDoor({
     setTimeout(() => {
       setOpenedMap({ ...openedMap, [shownVariant]: [...opened, index] });
       setRevealing(null);
-      startPlaying(queueWith([index]));
+      // Counted as the Calendar's own page counts it: `late` when its date has passed.
+      trackEvent(calendar.slug, 'open', {
+        day: selected,
+        variant: shownVariant,
+        detail: selected < revealed ? 'late' : '',
+      });
+      startPlaying(queueWith([index]), 'open');
     }, 600);
   };
 
