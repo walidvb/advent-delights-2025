@@ -1,5 +1,6 @@
 'use client';
 
+import type { PlayStart } from '@/lib/track';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { useAdventDay } from './AdventDayContext';
@@ -16,7 +17,8 @@ interface CalendarCardProps {
   /** Shown large in the hero above the grid, on a phone. */
   isSelected: boolean;
   onReveal: () => void;
-  onPlay: () => void;
+  /** `open` when the click also opened the door. */
+  onPlay: (how: Extract<PlayStart, 'click' | 'open'>) => void;
   onHover: (day: Day | null, event: React.MouseEvent | null) => void;
   onMobileSelect: () => void;
   entranceDelay: number;
@@ -96,7 +98,7 @@ export function CalendarCard({
         setIsRevealing(false);
       }, 600);
     }
-    onPlay();
+    onPlay(isUnrevealed ? 'open' : 'click');
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -117,7 +119,7 @@ export function CalendarCard({
   const handlePlayClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!isInactive) {
-      onPlay();
+      onPlay('click');
     }
   };
 

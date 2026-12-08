@@ -84,6 +84,7 @@ export async function deleteCalendar(id: string): Promise<void> {
       .bind(id),
     database.prepare('delete from submissions where calendar_id = ?1').bind(id),
     database.prepare('delete from calendar_variants where calendar_id = ?1').bind(id),
+    database.prepare('delete from events where calendar_id = ?1').bind(id),
     database.prepare('delete from calendars where id = ?1').bind(id),
   ]);
 
