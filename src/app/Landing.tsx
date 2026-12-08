@@ -1,12 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowDown } from 'lucide-react';
 import { PeekGrid, type PeekVariant } from './PeekGrid';
 import { usePlayer } from './GlobalPlayer';
 import { cn } from '@/lib/utils';
+import { track } from '@/lib/track';
 
 /**
  * The marketing landing page: the front door for someone who has never made a
@@ -25,6 +26,10 @@ export function Landing({
 }) {
   const player = usePlayer();
   const [variant, setVariant] = useState<PeekVariant>('light');
+
+  useEffect(() => {
+    track(null, 'home_view');
+  }, []);
   const light = variant === 'light';
 
   // The Variant is the whole page's mood, not the grid's: switching it swaps

@@ -3,7 +3,8 @@ import { randomToken, sha256, type Curator } from './auth';
 
 /**
  * Built-in analytics: what viewers do on a Calendar, recorded by the page
- * itself (see `track`) and read back on the Curator's dashboard.
+ * itself (see `track`) and read back on the Curator's dashboard, plus visits
+ * to the home page, read back with every Calendar's totals on /admin.
  *
  * Nothing identifies a viewer. There is no cookie, and no IP address is kept:
  * a visitor is a hash of IP and user agent under a salt that is replaced every
@@ -11,12 +12,13 @@ import { randomToken, sha256, type Curator } from './auth';
  * from one date to the next.
  */
 
-export const EVENT_KINDS = ['view', 'submit_view', 'open', 'play', 'variant', 'outbound'] as const;
+export const EVENT_KINDS = ['view', 'submit_view', 'open', 'play', 'variant', 'outbound', 'home_view'] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 /** What the page sends: the event, plus what only the browser knows. */
 export type IncomingEvent = {
-  slug: string;
+  /** The Calendar's Slug; null for a home page view. */
+  slug: string | null;
   kind: EventKind;
   day?: number;
   variant?: string;
@@ -88,30 +90,51 @@ async function todaysSalt(database: D1Database, date: string) {
 }
 
 /**
- * Stores one event. Anything malformed, from a bot, or for no Calendar is
- * dropped, and so is anything done by the Calendar's own Curator or an Admin
- * while signed in: their checks would otherwise fill the numbers.
+ * Stores one event. Anything malformed or from a bot is dropped, and so is
+ * anything an Admin does while signed in, or a Curator does on their own
+ * Calendar: their checks would otherwise fill the numbers.
+ *
+ * A home page view belongs to no Calendar and goes to `site_events`; every
+ * other kind belongs to the Calendar at `slug` and goes to `events`.
  */
 export async function recordEvent(event: IncomingEvent, request: Request, viewer: Curator | null) {
   if (viewer?.isAdmin) return;
   const userAgent = request.headers.get('user-agent') ?? '';
-  if (!userAgent || BOT.test(userAgent)) return;
-  if (!EVENT_KINDS.includes(event.kind) || typeof event.slug !== 'string') return;
+  if (!userAgent || BOT.test(userAgent) || !EVENT_KINDS.includes(event.kind)) return;
 
   const database = await db();
+  const now = new Date();
+  const ip = request.headers.get('cf-connecting-ip') ?? '';
+  const salt = await todaysSalt(database, now.toISOString().slice(0, 10));
+  const { cf } = await getCloudflareContext({ async: true });
+  const hour = Number.isInteger(event.hour) && event.hour! >= 0 && event.hour! <= 23 ? event.hour! : null;
+  const visit = [
+    deviceOf(userAgent),
+    typeof cf?.country === 'string' ? cf.country : '',
+    hour,
+    (await sha256(`${salt}|${ip}|${userAgent}`)).slice(0, 16),
+  ];
+  const source = sourceOf(String(event.ref ?? ''), userAgent, new URL(request.url).hostname);
+
+  if (event.kind === 'home_view') {
+    await database
+      .prepare(
+        `insert into site_events (at, kind, source, device, country, hour, visitor)
+         values (?1, 'view', ?2, ?3, ?4, ?5, ?6)`,
+      )
+      .bind(now.getTime(), source, ...visit)
+      .run();
+    return;
+  }
+
+  if (typeof event.slug !== 'string') return;
   const calendar = await database
     .prepare('select id, curator_id from calendars where slug = ?1')
     .bind(event.slug)
     .first<{ id: string; curator_id: string }>();
   if (!calendar || calendar.curator_id === viewer?.id) return;
 
-  const now = new Date();
-  const ip = request.headers.get('cf-connecting-ip') ?? '';
-  const salt = await todaysSalt(database, now.toISOString().slice(0, 10));
-  const { cf } = await getCloudflareContext({ async: true });
   const day = Number.isInteger(event.day) && event.day! >= 1 && event.day! <= 31 ? event.day! : null;
-  const hour = Number.isInteger(event.hour) && event.hour! >= 0 && event.hour! <= 23 ? event.hour! : null;
-
   await database
     .prepare(
       `insert into events (calendar_id, at, kind, day, variant, detail, source, device, country, hour, visitor)
@@ -124,11 +147,8 @@ export async function recordEvent(event: IncomingEvent, request: Request, viewer
       day,
       VARIANTS.includes(event.variant ?? '') ? event.variant! : null,
       String(event.detail ?? '').slice(0, 100),
-      event.home === true ? 'home' : sourceOf(String(event.ref ?? ''), userAgent, new URL(request.url).hostname),
-      deviceOf(userAgent),
-      typeof cf?.country === 'string' ? cf.country : '',
-      hour,
-      (await sha256(`${salt}|${ip}|${userAgent}`)).slice(0, 16),
+      event.home === true ? 'home' : source,
+      ...visit,
     )
     .run();
 }
@@ -232,4 +252,59 @@ export async function getAnalytics(calendarId: string): Promise<CalendarAnalytic
     devices,
     countries,
   };
+}
+
+export type SiteAnalytics = {
+  homeViews: number;
+  /** Home page visitors per date, summed, as on a Calendar's dashboard. */
+  homeVisitors: number;
+  /** Anyone who acted on any Calendar, per date, summed. */
+  calendarVisitors: number;
+  opens: number;
+  plays: number;
+  /** Home page visitors per UTC date, oldest first. */
+  homeByDate: Bar[];
+  /** Home page visitors per source, most first. */
+  homeSources: Bar[];
+  /** The Calendars with the most visitors, most first. */
+  calendars: { slug: string; name: string; year: number; visitors: number; opens: number; plays: number }[];
+};
+
+/** The whole site at a glance, for Admins on /admin. The caller checks they are one. */
+export async function getSiteAnalytics(): Promise<SiteAnalytics> {
+  const database = await db();
+  const all = <T>(sql: string) => database.prepare(sql).all<T>().then((r) => r.results);
+  const visitor = `visitor || date(at / 1000, 'unixepoch')`;
+
+  const [home, calendarTotals, homeByDate, homeSources, calendars] = await Promise.all([
+    all<{ homeViews: number; homeVisitors: number }>(
+      `select count(*) as homeViews, count(distinct ${visitor}) as homeVisitors from site_events where kind = 'view'`,
+    ),
+    all<{ calendarVisitors: number; opens: number; plays: number }>(
+      `select count(distinct case when kind != 'submit_view' then calendar_id || ${visitor} end) as calendarVisitors,
+              count(*) filter (where kind = 'open') as opens,
+              count(*) filter (where kind = 'play') as plays
+         from events`,
+    ),
+    all<Bar>(
+      `select date(at / 1000, 'unixepoch') as label, count(distinct visitor) as count
+         from site_events where kind = 'view'
+        group by label order by label`,
+    ),
+    all<Bar>(
+      `select source as label, count(distinct ${visitor}) as count
+         from site_events where kind = 'view' and source != 'internal'
+        group by label order by count desc limit 8`,
+    ),
+    all<SiteAnalytics['calendars'][number]>(
+      `select c.slug, c.name, c.year,
+              count(distinct case when e.kind != 'submit_view' then e.${visitor} end) as visitors,
+              count(*) filter (where e.kind = 'open') as opens,
+              count(*) filter (where e.kind = 'play') as plays
+         from events e join calendars c on c.id = e.calendar_id
+        group by c.id order by visitors desc limit 10`,
+    ),
+  ]);
+
+  return { ...home[0], ...calendarTotals[0], homeByDate, homeSources, calendars };
 }
