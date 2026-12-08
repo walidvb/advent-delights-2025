@@ -4,11 +4,13 @@ import { getCurator } from '@/lib/auth';
 import { requestOrigin } from '@/lib/site';
 import { calendarPath, getOwnedCalendar, submitPath } from '@/lib/calendars';
 import { getClaims } from '@/lib/curation';
+import { getAnalytics } from '@/lib/analytics';
 import { CopyLink } from '@/app/dashboard/CopyLink';
 import { LogoField } from '@/app/dashboard/LogoField';
 import { CompactDays, CompactedNotice } from '@/app/dashboard/CompactDays';
 import { ClaimGrid } from './ClaimGrid';
 import { SettingsForm } from './SettingsForm';
+import { Analytics } from './Analytics';
 import { SelfFilledToggle } from '@/app/dashboard/SelfFilledToggle';
 import { StartChangedNotice, StartModeToggle } from '@/app/dashboard/StartModeToggle';
 import { dayDateLabel, isArchived } from '@/app/advent/reveal';
@@ -34,6 +36,8 @@ export default async function CalendarSettingsPage({
     searchParams,
   ]);
   if (!calendar || !claims) notFound();
+  // After the ownership check: `getAnalytics` trusts its caller.
+  const stats = await getAnalytics(calendar.id);
   const selfFilled = Boolean(calendar.self_filled);
   const participants = claims.participants;
 
@@ -185,6 +189,10 @@ export default async function CalendarSettingsPage({
             </p>
 
           </SettingsForm>
+        </div>
+
+        <div className="lg:col-span-2">
+          <Analytics stats={stats} selfFilled={selfFilled} submissions={claims.claimedCount} />
         </div>
       </div>
     </main>

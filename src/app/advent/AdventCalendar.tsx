@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Header, type CalendarIdentityCopy } from './Header';
 import { CalendarGrid } from './CalendarGrid';
@@ -11,6 +11,7 @@ import { Day, Contributor } from './types';
 import { useAdventDay } from './AdventDayContext';
 import type { Span } from './reveal';
 import { instagramUrl } from '@/lib/instagram';
+import { track, type PlayStart } from '@/lib/track';
 
 interface AdventCalendarProps {
   span: Span;
@@ -23,6 +24,7 @@ interface AdventCalendarProps {
 
 export function AdventCalendar({ span, days, contributors, identity }: AdventCalendarProps) {
   const {
+    slug,
     currentDayIndex,
     variant,
     openedIndices,
@@ -56,80 +58,76 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
     [addOpenedIndex]
   );
 
+  useEffect(() => {
+    track(slug, 'view');
+  }, [slug]);
+
+  /** Starts Day `index` playing and counts the play, with how it started. */
+  const startPlaying = useCallback(
+    (index: number, how: PlayStart) => {
+      setPlayingIndex(index);
+      setIsPlaying(true);
+      track(slug, 'play', { day: index + 1, variant, detail: how });
+    },
+    [slug, variant]
+  );
+
+  // Playing the Day already playing pauses or resumes it: not a new play.
   const handlePlay = useCallback(
-    (index: number) => {
+    (index: number, how: Extract<PlayStart, 'click' | 'open'> = 'click') => {
       if (playingIndex === index) {
         setIsPlaying(!isPlaying);
       } else {
-        setPlayingIndex(index);
-        setIsPlaying(true);
-        // addRevealedIndex(index);
+        startPlaying(index, how);
       }
     },
-    [playingIndex, isPlaying]
+    [playingIndex, isPlaying, startPlaying]
   );
 
   const handlePlayPause = useCallback(() => {
     setIsPlaying(!isPlaying);
   }, [isPlaying]);
 
-  const handleNext = useCallback(() => {
-    if (playingIndex === null || sortedOpenedIndices.length === 0) return;
+  const handleNext = useCallback(
+    (how: Extract<PlayStart, 'auto' | 'skip'>) => {
+      if (playingIndex === null || sortedOpenedIndices.length === 0) return;
 
-    if (shuffleEnabled) {
-      const availableIndices = sortedOpenedIndices.filter(
-        (i) => i !== playingIndex
-      );
-      if (availableIndices.length > 0) {
-        const randomIndex =
-          availableIndices[Math.floor(Math.random() * availableIndices.length)];
-        setPlayingIndex(randomIndex);
-      } else {
-        setPlayingIndex(sortedOpenedIndices[0]);
-      }
-    } else {
+      const others = sortedOpenedIndices.filter((i) => i !== playingIndex);
+      const randomOther = () =>
+        others.length > 0
+          ? others[Math.floor(Math.random() * others.length)]
+          : sortedOpenedIndices[0];
       const currentPos = sortedOpenedIndices.indexOf(playingIndex);
-      if (currentPos === -1) {
-        setPlayingIndex(sortedOpenedIndices[0]);
+
+      let next: number;
+      if (shuffleEnabled) {
+        next = randomOther();
+      } else if (currentPos === -1) {
+        next = sortedOpenedIndices[0];
+      } else if (currentPos === sortedOpenedIndices.length - 1) {
+        // Past the last opened Day, the player carries on in shuffle.
+        setShuffleEnabled(true);
+        next = randomOther();
       } else {
-        const isLastTrack = currentPos === sortedOpenedIndices.length - 1;
-        if (isLastTrack) {
-          setShuffleEnabled(true);
-          const availableIndices = sortedOpenedIndices.filter(
-            (i) => i !== playingIndex
-          );
-          if (availableIndices.length > 0) {
-            const randomIndex =
-              availableIndices[
-                Math.floor(Math.random() * availableIndices.length)
-              ];
-            setPlayingIndex(randomIndex);
-          } else {
-            setPlayingIndex(sortedOpenedIndices[0]);
-          }
-        } else {
-          const nextPos = currentPos + 1;
-          setPlayingIndex(sortedOpenedIndices[nextPos]);
-        }
+        next = sortedOpenedIndices[currentPos + 1];
       }
-    }
-    setIsPlaying(true);
-  }, [playingIndex, sortedOpenedIndices, shuffleEnabled, setShuffleEnabled]);
+      startPlaying(next, how);
+    },
+    [playingIndex, sortedOpenedIndices, shuffleEnabled, setShuffleEnabled, startPlaying]
+  );
 
   const handlePrevious = useCallback(() => {
     if (playingIndex === null || sortedOpenedIndices.length === 0) return;
 
     const currentPos = sortedOpenedIndices.indexOf(playingIndex);
-    if (currentPos === -1) {
-      setPlayingIndex(sortedOpenedIndices[sortedOpenedIndices.length - 1]);
-    } else {
-      const prevPos =
-        (currentPos - 1 + sortedOpenedIndices.length) %
-        sortedOpenedIndices.length;
-      setPlayingIndex(sortedOpenedIndices[prevPos]);
-    }
-    setIsPlaying(true);
-  }, [playingIndex, sortedOpenedIndices]);
+    const previous =
+      currentPos === -1
+        ? sortedOpenedIndices[sortedOpenedIndices.length - 1]
+        : sortedOpenedIndices[
+            (currentPos - 1 + sortedOpenedIndices.length) % sortedOpenedIndices.length
+          ];
+    startPlaying(previous, 'skip');
+  }, [playingIndex, sortedOpenedIndices, startPlaying]);
 
   const handleHover = useCallback(
     (day: Day | null, event: React.MouseEvent | null) => {
@@ -160,7 +158,7 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
   // Opening a door plays what is behind it, if anything is.
   const handleHeroOpen = useCallback(() => {
     handleReveal(selectedIndex);
-    if (selectedDay?.tracks[variant]) handlePlay(selectedIndex);
+    if (selectedDay?.tracks[variant]) handlePlay(selectedIndex, 'open');
   }, [selectedIndex, selectedDay, variant, handleReveal, handlePlay]);
 
   const handleDetailsPlay = useCallback(() => {
@@ -174,8 +172,17 @@ export function AdventCalendar({ span, days, contributors, identity }: AdventCal
       ? days.find((d) => d.dayIndex === playingIndex) || null
       : null;
 
+  // Any link that leaves the site: a Contributor's page, a Track's buy link.
+  // The Day is the one whose details are showing, if any.
+  const handleLinkClick = (event: React.MouseEvent) => {
+    const link = (event.target as Element).closest('a');
+    if (!link || link.host === location.host) return;
+    const day = hoveredDay ?? (isInfoOpen ? selectedDay : null);
+    track(slug, 'outbound', { day: day ? day.dayIndex + 1 : undefined, detail: link.host });
+  };
+
   return (
-    <div className="relative min-h-screen pb-64 md:pb-24">
+    <div className="relative min-h-screen pb-64 md:pb-24" onClickCapture={handleLinkClick}>
       <AnimatePresence>
         <motion.div
           key={mood}

@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
+import type { PlayStart } from '@/lib/track';
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { MediaEngine, type MediaEngineHandle, type Progress } from '@cucu/media/react';
@@ -14,7 +15,8 @@ interface PlayerProps {
   day: Day | null;
   isPlaying: boolean;
   onPlayPause: () => void;
-  onNext: () => void;
+  /** `auto` when the Track ended or failed, `skip` when the listener asked. */
+  onNext: (how: Extract<PlayStart, 'auto' | 'skip'>) => void;
   onPrevious: () => void;
 }
 
@@ -88,7 +90,7 @@ export function Player({
       failures.current = 0;
       if (isPlaying) onPlayPause();
     } else {
-      onNext();
+      onNext('auto');
     }
   };
 
@@ -138,7 +140,7 @@ export function Player({
         media={nowPlaying?.media ?? null}
         playing={isPlaying}
         onProgress={handleProgress}
-        onEnded={onNext}
+        onEnded={() => onNext('auto')}
         onBuffering={setIsBuffering}
         onError={handleError}
         refreshStream={refreshStream}
@@ -202,7 +204,7 @@ export function Player({
                   )}
                 </button>
                 <button
-                  onClick={onNext}
+                  onClick={() => onNext('skip')}
                   className="text-zinc-600 transition-colors hover:text-zinc-900"
                 >
                   <NextIcon className="h-7 w-7 md:h-7 md:w-7" />

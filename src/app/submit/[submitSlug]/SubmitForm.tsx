@@ -9,6 +9,7 @@ import { Occupancy } from '../Occupancy';
 import { ContributorFields, TrackFields, button, keptKeyFor } from '../SubmissionFields';
 import { submitAction, type SubmitState } from '../actions';
 import { isStaleAction, keepAndReload, takeKept } from '@/lib/stale-deploy';
+import { track } from '@/lib/track';
 import type { SubmissionDraft, SubmitView } from '@/lib/submissions';
 
 /**
@@ -58,6 +59,10 @@ export function SubmitForm({ view }: { view: SubmitView }) {
   /** What was typed before a stale-deploy reload, if this load is one. */
   const [kept, setKept] = useState<SubmissionDraft | null>(null);
   const alreadyClaimed = useRemembered(view.submitSlug);
+
+  useEffect(() => {
+    track(view.calendarSlug, 'submit_view');
+  }, [view.calendarSlug]);
 
   // After the page reloaded itself, it lands back on the wizard, filled in. In
   // an effect, not the initial state: the server rendered the deal card, and
