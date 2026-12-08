@@ -8,12 +8,13 @@ import type { EventKind } from './analytics';
 export type PlayStart = 'click' | 'open' | 'skip' | 'auto';
 
 /**
- * Sends one analytics event for the Calendar at `slug`, from the browser. Fire
+ * Sends one analytics event for the Calendar at `slug` (null for a home page
+ * view), from the browser. Fire
  * and forget: `sendBeacon` survives the page being closed or navigated away.
  * See `src/lib/analytics.ts` for what is kept.
  */
 export function track(
-  slug: string,
+  slug: string | null,
   kind: EventKind,
   event: { day?: number; variant?: string; detail?: string } = {},
 ) {

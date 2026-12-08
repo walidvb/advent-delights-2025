@@ -4,10 +4,12 @@ import { listAllCalendars, requireAdmin } from '@/lib/admin';
 import { calendarPath } from '@/lib/calendars';
 import { deleteCalendarAction, refreshCalendarAction } from './actions';
 import { ConfirmDelete } from './ConfirmDelete';
+import { SiteAnalytics } from './SiteAnalytics';
+import { getSiteAnalytics } from '@/lib/analytics';
 
 export default async function AdminPage() {
   const admin = await requireAdmin();
-  const calendars = await listAllCalendars();
+  const [calendars, siteStats] = await Promise.all([listAllCalendars(), getSiteAnalytics()]);
 
   return (
     <main className="min-h-dvh bg-[url('/light.webp')] bg-cover bg-fixed bg-center">
@@ -24,6 +26,8 @@ export default async function AdminPage() {
       </header>
 
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-10 sm:px-10">
+        <SiteAnalytics stats={siteStats} />
+
         <div className="flex flex-col gap-1">
           <h1 className="font-title text-3xl font-light">All calendars</h1>
           <p className="text-sm text-zinc-600">{calendars.length} on the platform.</p>
