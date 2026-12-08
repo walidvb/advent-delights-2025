@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowDown } from 'lucide-react';
 import { PeekGrid, type PeekVariant } from './PeekGrid';
+import { usePlayer } from './GlobalPlayer';
 import { cn } from '@/lib/utils';
 
 /**
@@ -22,6 +23,7 @@ export function Landing({
   children: React.ReactNode;
   hasCalendars: boolean;
 }) {
+  const player = usePlayer();
   const [variant, setVariant] = useState<PeekVariant>('light');
   const light = variant === 'light';
 
@@ -138,7 +140,9 @@ export function Landing({
 
       <footer
         className={cn(
-          'mt-auto flex items-center justify-between border-t px-6 py-3.5 backdrop-blur-[6px] lg:px-10',
+          // Sticks to the bottom of the screen, above the player bar when it is up.
+          'sticky z-20 mt-auto flex items-center justify-between border-t px-6 py-3.5 backdrop-blur-[6px] lg:px-10',
+          player.current ? 'bottom-16' : 'bottom-0',
           light ? 'border-zinc-200 bg-white/95' : 'border-white/10 bg-zinc-900/75',
         )}
       >
