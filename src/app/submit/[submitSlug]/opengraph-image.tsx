@@ -2,6 +2,7 @@ import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { ImageResponse } from 'next/og';
+import { edgeCache } from '@/lib/calendar-payload';
 import { getSubmitView } from '@/lib/submissions';
 
 /**
@@ -14,15 +15,27 @@ import { getSubmitView } from '@/lib/submissions';
  * `next/og` only draws PNG, and the backdrop's film grain makes that PNG over a
  * megabyte — too big for some chat apps to show. So it goes out as a JPEG,
  * converted by the Cloudflare Images binding.
+ *
+ * Drawing it is heavy enough to push the Worker past its limits, so the JPEG
+ * is drawn once per year, Day count and Track count, and kept in the Worker's
+ * cache for 30 days: every Calendar sharing those three gets the same picture.
  */
 export const alt = 'Be a selector for this advent calendar';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/jpeg';
 
+const IMAGE_MAX_AGE = 30 * 24 * 60 * 60;
+
 export default async function Image({ params }: { params: Promise<{ submitSlug: string }> }) {
   const view = await getSubmitView((await params).submitSlug);
   if (!view) notFound();
   const tracks = view.variants.length;
+
+  // Not a real URL; nothing ever fetches it. Bump `v1` when the drawing changes.
+  const key = `https://submit-share-image.invalid/v1/${view.year}-${view.totalDays}-${tracks}`;
+  const cache = edgeCache();
+  const cached = await cache?.match(key);
+  if (cached) return cached;
 
   const [script, light, bold, backdrop, disk] = await Promise.all([
     asset('/font/luthon-southard-script.ttf'),
@@ -115,7 +128,10 @@ export default async function Image({ params }: { params: Promise<{ submitSlug: 
       ],
     },
   );
-  return asJpeg(png);
+  const jpeg = await asJpeg(png);
+  jpeg.headers.set('cache-control', `public, max-age=${IMAGE_MAX_AGE}, immutable`);
+  await cache?.put(key, jpeg.clone());
+  return jpeg;
 }
 
 /**
