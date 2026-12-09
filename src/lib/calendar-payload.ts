@@ -201,7 +201,7 @@ async function readCalendar(slug: string): Promise<CalendarPayload | null> {
  * application in Node, which has no cache, and simply reads the database every
  * time.
  */
-function edgeCache(): Cache | null {
+export function edgeCache(): Cache | null {
   if (typeof caches === 'undefined') return null;
   // The Worker's own cache. The DOM's `CacheStorage` type has no `default`.
   return (caches as unknown as { default: Cache }).default;
