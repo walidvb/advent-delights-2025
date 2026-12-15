@@ -88,6 +88,14 @@ export function CalendarCard({
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
+  const reveal = () => {
+    setIsRevealing(true);
+    setTimeout(() => {
+      onReveal();
+      setIsRevealing(false);
+    }, 600);
+  };
+
   const handleClick = () => {
     if (isInactive) return;
     // On a phone the grid pages the hero above it; the door opens there.
@@ -95,14 +103,14 @@ export function CalendarCard({
       onMobileSelect();
       return;
     }
-    if (isUnrevealed) {
-      setIsRevealing(true);
-      setTimeout(() => {
-        onReveal();
-        setIsRevealing(false);
-      }, 600);
-    }
+    if (isUnrevealed) reveal();
     onPlay(isUnrevealed ? 'open' : 'click');
+  };
+
+  // The Reveal track button opens the door without playing it.
+  const handleRevealClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    reveal();
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -224,9 +232,13 @@ export function CalendarCard({
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
           >
-            <span className="rounded-full bg-white/90 px-3 py-1 text-sm font-medium text-zinc-700 shadow-sm">
+            <button
+              type="button"
+              onClick={handleRevealClick}
+              className="rounded-full bg-white/90 px-3 py-1 text-sm font-medium text-zinc-700 shadow-sm transition-transform hover:scale-105"
+            >
               Reveal track
-            </span>
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
