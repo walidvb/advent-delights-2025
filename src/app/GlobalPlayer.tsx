@@ -270,15 +270,33 @@ function PlayerBar({
               }
             }}
           >
-            <span className="truncate font-medium">{current.title}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate font-medium">{current.title}</span>
+              {current.buyLink && (
+                <a
+                  href={current.buyLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Buy on Bandcamp"
+                  className="shrink-0"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/bandcamp-button-circle-line-green/bandcamp-button-circle-line-green-128.png"
+                    alt=""
+                    className="size-3.5"
+                  />
+                </a>
+              )}
+            </span>
             <span className="truncate text-zinc-600">
               {current.artist}
               {current.by.name && (
                 <>
                   {" · by "}
-                  {current.by.link ? (
+                  {current.by.link || current.by.instagram ? (
                     <a
-                      href={current.by.link}
+                      href={current.by.link || instagramUrl(current.by.instagram)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="underline"
@@ -287,19 +305,6 @@ function PlayerBar({
                     </a>
                   ) : (
                     current.by.name
-                  )}
-                  {current.by.instagram && (
-                    <>
-                      {" "}
-                      <a
-                        href={instagramUrl(current.by.instagram)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline"
-                      >
-                        @{current.by.instagram}
-                      </a>
-                    </>
                   )}
                 </>
               )}
