@@ -518,7 +518,7 @@ export async function getSubmission(editToken: string): Promise<OwnSubmission | 
  * not editable: changing the Day would be a second claim, which is a new
  * Submission and not an edit.
  *
- * `'archived'` means the Calendar's December is over. An Archive is a permanent
+ * `'archived'` means the Calendar's year is over. An Archive is a permanent
  * record, so a still-valid edit token stops being a licence to rewrite it — and
  * the refusal lives here, in front of the only write, rather than in the page
  * that hides the form. Posting the action directly hits this.

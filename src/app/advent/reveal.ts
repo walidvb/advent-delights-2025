@@ -125,13 +125,13 @@ export function upcomingDays(span: Span, now: Date): number[] {
 }
 
 /**
- * Whether a Calendar has become an Archive: its last Day's date is over, so every Day is
- * open, nothing more can be added, and nothing already there can be changed.
- * On the last date itself the last Day is still opening, so a Contributor can
- * still fix a broken link in it — and any empty Day can still be filled.
+ * Whether a Calendar has become an Archive: its year is over, so nothing more
+ * can be added, and nothing already there can be changed. Between the last Day
+ * and the 31st of December every Day is open, but a Contributor can still fix a
+ * broken link and any empty Day can still be filled.
  */
 export function isArchived(span: Span, now: Date): boolean {
-  return now >= dayDate(span, daysInCalendar(span) + 1);
+  return now.getFullYear() > span.year;
 }
 
 /** How long before Day 1 a Calendar stops dealing Days at random. */

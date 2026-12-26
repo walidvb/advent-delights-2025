@@ -136,5 +136,6 @@ social convention the platform presents, not a rule it enforces.
 
 ### Archive
 
-What a Calendar becomes after its last Day's date: permanently readable, every Day open, no
-further Submissions. Archived Calendars are never deleted, except by an Admin.
+What a Calendar becomes once its year is over, on the 1st of January:
+permanently readable, every Day open, no further Submissions. From its last Day
+until then, every Day is open but can still be filled or changed. Archived Calendars are never deleted, except by an Admin.

@@ -11,7 +11,7 @@ const LIST_KEY = 'https://listed-calendars.invalid/v1';
 /**
  * Every active Public Calendar, with every filled Day, from a cache that lasts
  * two hours. The page lists them whatever the date: before Day 1 the doors are
- * sealed, and after the 24th they sit under Archive.
+ * sealed, and from the 1st of January they sit under Archive.
  *
  * Days not yet revealed ship too: the client trims to the viewer's own date,
  * so one cached list serves every time zone and every hour.
